@@ -1,0 +1,1008 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tensortiger Parallel — LLM Inference & Compute Observability</title>
+<style>
+  :root {
+    --bg: #0b0f19;
+    --surface: #111827;
+    --surface-2: #1e293b;
+    --border: #1f2937;
+    --border-bright: #334155;
+    --text: #f8fafc;
+    --muted: #94a3b8;
+    --cyan: #06b6d4;
+    --cyan-glow: rgba(6, 182, 212, 0.18);
+    --orange: #f97316;
+    --orange-glow: rgba(249, 115, 22, 0.18);
+    --compute: #06b6d4;
+    --comm: #f97316;
+    --ideal: #f43f5e;
+    --oom-bg: rgba(239, 68, 68, 0.12);
+    --oom-text: #fca5a5;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans", "Noto Sans JP", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+  }
+  .header {
+    background: rgba(17, 24, 39, 0.94);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--border-bright);
+    padding: 14px 24px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    position: sticky;
+    top: 0;
+    z-index: 20;
+  }
+  .brand-lockup {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .brand-emblem {
+    width: 52px;
+    height: 52px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #ffffff;
+    border: 2px solid rgba(255, 255, 255, 0.9);
+    border-radius: 13px;
+    overflow: hidden;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+    flex-shrink: 0;
+  }
+  .brand-emblem img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+  }
+  .brand-wordmark {
+    display: flex;
+    flex-direction: column;
+  }
+  .brand-title-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .brand-name {
+    font-size: 1.45rem;
+    font-weight: 800;
+    letter-spacing: -0.025em;
+    color: #ffffff;
+    line-height: 1.1;
+  }
+  .module-pill {
+    background: linear-gradient(135deg, rgba(6, 182, 212, 0.2), rgba(249, 115, 22, 0.2));
+    color: #67e8f9;
+    border: 1px solid rgba(6, 182, 212, 0.45);
+    font-size: 0.7rem;
+    font-weight: 800;
+    padding: 2px 9px;
+    border-radius: 999px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .brand-tagline {
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.09em;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-top: 3px;
+  }
+  .header-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+  }
+  .gpu-selector {
+    display: flex;
+    align-items: center;
+    background: var(--bg);
+    padding: 3px;
+    border-radius: 10px;
+    border: 1px solid var(--border-bright);
+  }
+  .gpu-btn {
+    border: none;
+    background: transparent;
+    padding: 6px 13px;
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: var(--muted);
+    border-radius: 7px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .gpu-btn:hover {
+    color: #ffffff;
+  }
+  .gpu-btn.active {
+    background: linear-gradient(135deg, var(--cyan), #0284c7);
+    color: #ffffff;
+    box-shadow: 0 0 12px rgba(6, 182, 212, 0.4);
+  }
+  .opt-toggle {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--surface-2);
+    border: 1px solid var(--border-bright);
+    padding: 7px 13px;
+    border-radius: 10px;
+    cursor: pointer;
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: #f8fafc;
+    user-select: none;
+    transition: border-color 0.15s;
+  }
+  .opt-toggle:hover {
+    border-color: var(--orange);
+  }
+  .opt-toggle input {
+    accent-color: var(--orange);
+    width: 16px;
+    height: 16px;
+    cursor: pointer;
+  }
+  .container {
+    max-width: 1380px;
+    margin: 0 auto;
+    padding: 18px 20px 44px;
+  }
+  .presets-bar {
+    background: var(--surface);
+    border: 1px solid var(--border-bright);
+    border-radius: 12px;
+    padding: 12px 16px;
+    margin-bottom: 16px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .preset-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+  .preset-label {
+    font-size: 0.76rem;
+    font-weight: 700;
+    color: var(--muted);
+    margin-right: 4px;
+  }
+  .chip-btn {
+    border: 1px solid var(--border-bright);
+    background: var(--bg);
+    color: #cbd5e1;
+    padding: 5px 11px;
+    border-radius: 8px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .chip-btn:hover {
+    border-color: var(--cyan);
+    color: #ffffff;
+  }
+  .chip-btn.active {
+    background: var(--cyan-glow);
+    border-color: var(--cyan);
+    color: #67e8f9;
+    font-weight: 700;
+  }
+  .controls-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+  .control-card {
+    background: var(--surface);
+    border: 1px solid var(--border-bright);
+    border-radius: 12px;
+    padding: 13px 15px;
+  }
+  .control-card h3 {
+    margin: 0 0 10px;
+    font-size: 0.78rem;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  .slider-row {
+    margin-bottom: 9px;
+  }
+  .slider-row:last-child {
+    margin-bottom: 0;
+  }
+  .slider-header {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.77rem;
+    font-weight: 600;
+    color: #e2e8f0;
+    margin-bottom: 3px;
+  }
+  .slider-val {
+    color: #38bdf8;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  input[type="range"] {
+    width: 100%;
+    accent-color: var(--cyan);
+    cursor: pointer;
+    margin: 0;
+  }
+  .dist-bar {
+    display: flex;
+    align-items: flex-end;
+    gap: 4px;
+    height: 40px;
+    margin-top: 8px;
+    padding: 5px 6px 3px;
+    background: var(--bg);
+    border-radius: 6px;
+    border: 1px solid var(--border-bright);
+  }
+  .dist-item {
+    flex: 1;
+    background: linear-gradient(180deg, #22d3ee, #0284c7);
+    border-radius: 2px 2px 0 0;
+    min-height: 4px;
+    transition: height 0.12s;
+  }
+  .dist-item.long {
+    background: linear-gradient(180deg, #fb923c, #ea580c);
+  }
+  .legend-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    background: var(--surface);
+    border: 1px solid var(--border-bright);
+    border-radius: 10px;
+    padding: 10px 16px;
+    margin-bottom: 16px;
+    font-size: 0.78rem;
+  }
+  .legend-items {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    align-items: center;
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-weight: 600;
+    color: #e2e8f0;
+  }
+  .swatch {
+    width: 14px;
+    height: 14px;
+    border-radius: 3px;
+    display: inline-block;
+  }
+  .swatch.compute { background: var(--compute); }
+  .swatch.comm { background: var(--comm); }
+  .swatch.bubble {
+    background: repeating-linear-gradient(
+      -45deg,
+      #0f172a,
+      #0f172a 4px,
+      #1e293b 4px,
+      #1e293b 8px
+    );
+    border: 1px solid #334155;
+  }
+  .swatch.ideal {
+    width: 3px;
+    height: 16px;
+    background: var(--ideal);
+  }
+  .cards-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .sim-card {
+    background: var(--surface);
+    border: 1px solid var(--border-bright);
+    border-radius: 14px;
+    padding: 16px 18px;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+  .sim-card.winner {
+    border: 1.5px solid var(--cyan);
+    box-shadow: 0 0 20px rgba(6, 182, 212, 0.14);
+  }
+  .sim-header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+  .sim-title-wrap {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .sim-title {
+    font-size: 1.05rem;
+    font-weight: 800;
+    margin: 0;
+    color: #ffffff;
+  }
+  .winner-badge {
+    background: linear-gradient(135deg, var(--cyan), #0284c7);
+    color: #ffffff;
+    font-size: 0.72rem;
+    font-weight: 700;
+    padding: 2px 10px;
+    border-radius: 999px;
+  }
+  .vram-badge {
+    font-size: 0.74rem;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 6px;
+    background: var(--surface-2);
+    color: #cbd5e1;
+    border: 1px solid var(--border-bright);
+  }
+  .vram-badge.oom {
+    background: var(--oom-bg);
+    color: var(--oom-text);
+    border: 1px solid rgba(239, 68, 68, 0.45);
+  }
+  .metrics-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    font-size: 0.8rem;
+  }
+  .metric-box {
+    background: var(--bg);
+    border: 1px solid var(--border-bright);
+    border-radius: 8px;
+    padding: 4px 11px;
+  }
+  .metric-box span.lbl {
+    color: var(--muted);
+    font-size: 0.7rem;
+    display: block;
+  }
+  .metric-box strong {
+    font-size: 0.9rem;
+    color: #f8fafc;
+    font-variant-numeric: tabular-nums;
+  }
+  .metric-box strong.gap {
+    color: #fb7185;
+  }
+  .scale-note {
+    font-size: 0.7rem;
+    color: var(--muted);
+    margin-bottom: 4px;
+    display: flex;
+    justify-content: space-between;
+  }
+  .timeline-wrapper {
+    position: relative;
+    border: 1px solid var(--border-bright);
+    border-radius: 8px;
+    background: repeating-linear-gradient(
+      -45deg,
+      #090d16,
+      #090d16 6px,
+      #131b2e 6px,
+      #131b2e 12px
+    );
+    padding: 6px 0;
+    overflow: hidden;
+  }
+  .gpu-row {
+    display: flex;
+    align-items: center;
+    height: 26px;
+    margin-bottom: 3px;
+  }
+  .gpu-row:last-child {
+    margin-bottom: 0;
+  }
+  .gpu-label {
+    width: 66px;
+    flex-shrink: 0;
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: #cbd5e1;
+    padding-left: 9px;
+    background: rgba(17, 24, 39, 0.94);
+    height: 100%;
+    display: flex;
+    align-items: center;
+    border-right: 1px solid var(--border-bright);
+    z-index: 2;
+  }
+  .track {
+    position: relative;
+    flex: 1;
+    height: 22px;
+  }
+  .block {
+    position: absolute;
+    top: 1px;
+    height: 20px;
+    border-radius: 3px;
+    font-size: 0.66rem;
+    font-weight: 700;
+    color: #ffffff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    white-space: nowrap;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18);
+  }
+  .block.compute {
+    background: linear-gradient(180deg, #06b6d4, #0891b2);
+  }
+  .block.comm {
+    background: linear-gradient(180deg, #f97316, #ea580c);
+  }
+  .ideal-line {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    border-left: 2px dashed var(--ideal);
+    z-index: 5;
+    pointer-events: none;
+  }
+  .ideal-tag {
+    position: absolute;
+    top: 2px;
+    transform: translateX(4px);
+    background: rgba(244, 63, 94, 0.94);
+    color: #fff;
+    font-size: 0.65rem;
+    font-weight: 700;
+    padding: 1px 6px;
+    border-radius: 4px;
+    white-space: nowrap;
+  }
+  .oom-overlay {
+    padding: 24px;
+    text-align: center;
+    background: var(--oom-bg);
+    color: var(--oom-text);
+    border: 1px dashed rgba(239, 68, 68, 0.5);
+    border-radius: 8px;
+    font-weight: 700;
+    font-size: 0.88rem;
+  }
+  .insight-bar {
+    margin-top: 10px;
+    font-size: 0.78rem;
+    color: #cbd5e1;
+    background: rgba(15, 23, 42, 0.75);
+    border-left: 3px solid var(--orange);
+    padding: 6px 11px;
+    border-radius: 0 6px 6px 0;
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="brand-lockup">
+    <div class="brand-emblem">
+      <img src="../../assets/tensortiger.jpg" alt="Tensortiger Logo">
+    </div>
+    <div class="brand-wordmark">
+      <div class="brand-title-row">
+        <span class="brand-name">Tensortiger</span>
+        <span class="module-pill">Parallel</span>
+      </div>
+      <div class="brand-tagline">LLM INFERENCE &amp; COMPUTE OBSERVABILITY</div>
+    </div>
+  </div>
+
+  <div class="header-controls">
+    <div class="gpu-selector" id="gpuSelector">
+      <button class="gpu-btn" data-gpus="2">2 GPU</button>
+      <button class="gpu-btn active" data-gpus="4">4 GPU</button>
+      <button class="gpu-btn" data-gpus="8">8 GPU</button>
+      <button class="gpu-btn" data-gpus="16">16 GPU</button>
+    </div>
+
+    <label class="opt-toggle">
+      <input type="checkbox" id="optToggle">
+      <span>最適化技術を適用 (After)</span>
+    </label>
+  </div>
+</div>
+
+<div class="container">
+  <div class="presets-bar">
+    <div class="preset-group">
+      <span class="preset-label">モデル特性:</span>
+      <button class="chip-btn active" data-model="dense8b">小型 Dense (8B)</button>
+      <button class="chip-btn" data-model="dense70b">大型 Dense (70B)</button>
+      <button class="chip-btn" data-model="dense405b">超大型 Dense (405B)</button>
+      <button class="chip-btn" data-model="moe">大型 MoE (疎構造)</button>
+    </div>
+    <div class="preset-group">
+      <span class="preset-label">トークン長分布プリセット:</span>
+      <button class="chip-btn active" data-workload="uniform">均一チャット</button>
+      <button class="chip-btn" data-workload="rag">RAG・長文混在</button>
+      <button class="chip-btn" data-workload="reasoning">思考モデル・超ロングテール</button>
+    </div>
+    <div class="preset-group">
+      <span class="preset-label">1GPUあたりのVRAM:</span>
+      <button class="chip-btn" data-vram="24">24 GB</button>
+      <button class="chip-btn" data-vram="40">40 GB</button>
+      <button class="chip-btn" data-vram="48">48 GB</button>
+      <button class="chip-btn active" data-vram="80">80 GB</button>
+      <button class="chip-btn" data-vram="141">141 GB</button>
+      <button class="chip-btn" data-vram="192">192 GB</button>
+    </div>
+  </div>
+
+  <div class="controls-grid">
+    <div class="control-card">
+      <h3>モデル構造①（メモリ・深さ・幅）</h3>
+      <div class="slider-row">
+        <div class="slider-header"><span>① モデル重みサイズ</span><span class="slider-val" id="valWeight">16 GB</span></div>
+        <input type="range" id="inWeight" min="8" max="500" step="8" value="16">
+      </div>
+      <div class="slider-row">
+        <div class="slider-header"><span>② レイヤー数（深さ）</span><span class="slider-val" id="valLayers">32 層</span></div>
+        <input type="range" id="inLayers" min="16" max="128" step="8" value="32">
+      </div>
+      <div class="slider-row">
+        <div class="slider-header"><span>③ 隠れ層次元数（幅）</span><span class="slider-val" id="valHidden">4096</span></div>
+        <input type="range" id="inHidden" min="2048" max="16384" step="1024" value="4096">
+      </div>
+    </div>
+
+    <div class="control-card">
+      <h3>モデル構造②（疎性・KV・語彙層）</h3>
+      <div class="slider-row">
+        <div class="slider-header"><span>④ MoE アクティブ率</span><span class="slider-val" id="valMoe">100 %</span></div>
+        <input type="range" id="inMoe" min="10" max="100" step="5" value="100">
+      </div>
+      <div class="slider-row">
+        <div class="slider-header"><span>⑤ KVヘッド数 (GQA)</span><span class="slider-val" id="valKvHeads">8</span></div>
+        <input type="range" id="inKvHeads" min="1" max="32" step="1" value="8">
+      </div>
+      <div class="slider-row">
+        <div class="slider-header"><span>⑥ 語彙・入出力層の偏り</span><span class="slider-val" id="valVocabSkew">10 %</span></div>
+        <input type="range" id="inVocabSkew" min="0" max="50" step="5" value="10">
+      </div>
+    </div>
+
+    <div class="control-card">
+      <h3>インフラ・トークン長分布</h3>
+      <div class="slider-row">
+        <div class="slider-header"><span>GPU間通信遅延</span><span class="slider-val" id="valLatency">6 ms</span></div>
+        <input type="range" id="inLatency" min="0" max="30" step="1" value="6">
+      </div>
+      <div class="slider-row">
+        <div class="slider-header"><span>同時バッチ リクエスト数</span><span class="slider-val" id="valReqs">8 件</span></div>
+        <input type="range" id="inReqs" min="2" max="16" step="1" value="8">
+      </div>
+      <div class="slider-row">
+        <div class="slider-header"><span>平均トークン長 (ベース負荷)</span><span class="slider-val" id="valAvgTokens">512 tok</span></div>
+        <input type="range" id="inAvgTokens" min="128" max="4096" step="128" value="512">
+      </div>
+      <div class="slider-row">
+        <div class="slider-header"><span>トークン長のばらつき (ロングテール度)</span><span class="slider-val" id="valTokenVariance">15 %</span></div>
+        <input type="range" id="inTokenVariance" min="0" max="100" step="5" value="15">
+      </div>
+      <div class="dist-bar" id="distBar" title="各リクエスト(R1〜Rn)の相対トークン長分布"></div>
+    </div>
+  </div>
+
+  <div class="legend-bar">
+    <div class="legend-items">
+      <div class="legend-item"><span class="swatch compute"></span>計算処理 (Compute)</div>
+      <div class="legend-item"><span class="swatch comm"></span>GPU間通信待ち (AllReduce / P2P)</div>
+      <div class="legend-item"><span class="swatch bubble"></span>空き時間・バブル (Idle / 改善余地)</div>
+      <div class="legend-item"><span class="swatch ideal"></span>理論最短完了時間（理想ベースライン）</div>
+    </div>
+    <div style="color: var(--muted); font-weight: 600;">※3方式共通の時間軸スケールで比較表示（1GPUあたりのVRAM上限: <span id="vramLimitLabel">80</span>GB）</div>
+  </div>
+
+  <div class="cards-stack" id="resultsArea"></div>
+</div>
+
+<script>
+let numGpus = 4;
+let VRAM_LIMIT = 80;
+
+const els = {
+  weight: document.getElementById('inWeight'),
+  layers: document.getElementById('inLayers'),
+  hidden: document.getElementById('inHidden'),
+  moe: document.getElementById('inMoe'),
+  kvHeads: document.getElementById('inKvHeads'),
+  vocabSkew: document.getElementById('inVocabSkew'),
+  latency: document.getElementById('inLatency'),
+  reqs: document.getElementById('inReqs'),
+  avgTokens: document.getElementById('inAvgTokens'),
+  tokenVariance: document.getElementById('inTokenVariance'),
+  opt: document.getElementById('optToggle')
+};
+
+const MODEL_PRESETS = {
+  dense8b:   { weight: 16,  layers: 32, hidden: 4096,  moe: 100, kvHeads: 8,  vocabSkew: 10 },
+  dense70b:  { weight: 140, layers: 80, hidden: 8192,  moe: 100, kvHeads: 8,  vocabSkew: 10 },
+  dense405b: { weight: 480, layers: 120,hidden: 16384, moe: 100, kvHeads: 8,  vocabSkew: 15 },
+  moe:       { weight: 240, layers: 64, hidden: 6144,  moe: 20,  kvHeads: 8,  vocabSkew: 15 }
+};
+
+const WORKLOAD_PRESETS = {
+  uniform:   { avgTokens: 512,  tokenVariance: 15 },
+  rag:       { avgTokens: 1536, tokenVariance: 65 },
+  reasoning: { avgTokens: 2048, tokenVariance: 95 }
+};
+
+document.querySelectorAll('#gpuSelector .gpu-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('#gpuSelector .gpu-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    numGpus = parseInt(btn.dataset.gpus, 10);
+    render();
+  });
+});
+
+document.querySelectorAll('[data-model]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('[data-model]').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    const p = MODEL_PRESETS[btn.dataset.model];
+    els.weight.value = p.weight;
+    els.layers.value = p.layers;
+    els.hidden.value = p.hidden;
+    els.moe.value = p.moe;
+    els.kvHeads.value = p.kvHeads;
+    els.vocabSkew.value = p.vocabSkew;
+    render();
+  });
+});
+
+document.querySelectorAll('[data-vram]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('[data-vram]').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    VRAM_LIMIT = parseInt(btn.dataset.vram, 10);
+    document.getElementById('vramLimitLabel').textContent = VRAM_LIMIT;
+    render();
+  });
+});
+
+document.querySelectorAll('[data-workload]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('[data-workload]').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    const w = WORKLOAD_PRESETS[btn.dataset.workload];
+    els.avgTokens.value = w.avgTokens;
+    els.tokenVariance.value = w.tokenVariance;
+    render();
+  });
+});
+
+// Clear active preset button highlight if user manually tweaks token sliders
+[els.avgTokens, els.tokenVariance].forEach(slider => {
+  slider.addEventListener('input', () => {
+    document.querySelectorAll('[data-workload]').forEach(b => b.classList.remove('active'));
+    render();
+  });
+});
+
+Object.values(els).forEach(el => {
+  if (el !== els.avgTokens && el !== els.tokenVariance) {
+    el.addEventListener('input', render);
+  }
+});
+
+function generateTokenLengths(count, avgTokens, variancePct) {
+  // Smooth continuous distribution controlled by avgTokens and variancePct (0..1)
+  const v = variancePct / 100;
+  const rawWeights = [];
+  for (let i = 0; i < count; i++) {
+    // Deterministic pseudo-pattern with 1-2 heavy outliers as variance increases
+    let shape = 1.0;
+    if (i === 1) {
+      shape = 1.0 + v * 3.6; // Primary long-tail spike
+    } else if (i === count - 2 && count > 4) {
+      shape = 1.0 + v * 2.1; // Secondary spike
+    } else if (i % 3 === 0) {
+      shape = 1.0 - v * 0.45;
+    } else {
+      shape = 1.0 - v * 0.65;
+    }
+    rawWeights.push(Math.max(0.15, shape));
+  }
+  const meanShape = rawWeights.reduce((a, b) => a + b, 0) / count;
+  return rawWeights.map(w => Math.round((w / meanShape) * avgTokens));
+}
+
+function render() {
+  const weight = parseFloat(els.weight.value);
+  const layers = parseFloat(els.layers.value);
+  const hidden = parseFloat(els.hidden.value);
+  const moe = parseFloat(els.moe.value) / 100;
+  const kvHeads = parseFloat(els.kvHeads.value);
+  const vocabSkew = parseFloat(els.vocabSkew.value) / 100;
+  const latency = parseFloat(els.latency.value);
+  const reqCount = parseInt(els.reqs.value, 10);
+  const avgTokens = parseFloat(els.avgTokens.value);
+  const tokenVariance = parseFloat(els.tokenVariance.value);
+  const isOpt = els.opt.checked;
+
+  document.getElementById('valWeight').textContent = `${weight} GB`;
+  document.getElementById('valLayers').textContent = `${layers} 層`;
+  document.getElementById('valHidden').textContent = `${hidden}`;
+  document.getElementById('valMoe').textContent = `${Math.round(moe * 100)} %`;
+  document.getElementById('valKvHeads').textContent = `${kvHeads}`;
+  document.getElementById('valVocabSkew').textContent = `${Math.round(vocabSkew * 100)} %`;
+  document.getElementById('valLatency').textContent = `${latency} ms`;
+  document.getElementById('valReqs').textContent = `${reqCount} 件`;
+  document.getElementById('valAvgTokens').textContent = `${avgTokens} tok`;
+  document.getElementById('valTokenVariance').textContent = `${tokenVariance} %`;
+
+  const tokenLengths = generateTokenLengths(reqCount, avgTokens, tokenVariance);
+  const maxTok = Math.max(...tokenLengths, 1);
+  const distBar = document.getElementById('distBar');
+  distBar.innerHTML = tokenLengths.map((tok, idx) => {
+    const h = Math.max(12, Math.round((tok / maxTok) * 100));
+    const isLong = tok > avgTokens * 1.45;
+    return `<div class="dist-item ${isLong ? 'long' : ''}" style="height:${h}%" title="R${idx+1}: ${tok.toLocaleString()} tokens"></div>`;
+  }).join('');
+
+  // Compute cost scales with token length, active parameters, and hidden width
+  const tokenScale = avgTokens / 512;
+  const computeScale = (0.55 + (weight * moe) / 160) * (4096 / Math.pow(hidden, 0.25) * 0.16);
+  const reqs = tokenLengths.map((tok, i) => ({
+    id: `R${i+1}`,
+    tokens: tok,
+    cost: Math.max(6, (tok / 512) * 32 * computeScale)
+  }));
+  const totalSingleGpuCompute = reqs.reduce((acc, r) => acc + r.cost, 0);
+  const idealTime = totalSingleGpuCompute / numGpus;
+
+  // KV cache scales with total tokens in batch
+  const totalBatchTokens = tokenLengths.reduce((a, b) => a + b, 0);
+  const baseKvPerGpu = (totalBatchTokens / 512) * 0.85 * (layers / 32) * (hidden / 4096);
+
+  // 1. Tensor Parallel (TP)
+  const kvDupFactor = numGpus > kvHeads ? (numGpus / kvHeads) : 1;
+  const tpVram = (weight / numGpus) + (baseKvPerGpu / numGpus) * kvDupFactor;
+  const tpOom = tpVram > VRAM_LIMIT;
+
+  const nodePenalty = numGpus > 8 ? 1.55 : 1.0;
+  const syncSteps = Math.log2(numGpus);
+  const layerCommFactor = (layers / 32) * (4096 / hidden);
+  // Longer sequences involve more decode steps -> more AllReduce rounds
+  const seqSyncFactor = 0.7 + 0.3 * Math.sqrt(tokenScale);
+  const rawCommPerReq = latency * syncSteps * layerCommFactor * nodePenalty * seqSyncFactor * 0.85;
+  const commPerReq = isOpt ? rawCommPerReq * 0.35 : rawCommPerReq;
+  const tpBatchGap = isOpt ? 1.2 : 5.5;
+
+  const tpTracks = Array.from({ length: numGpus }, () => []);
+  let tpCursor = 0;
+  reqs.forEach((r, idx) => {
+    const compDur = r.cost / numGpus;
+    for (let g = 0; g < numGpus; g++) {
+      tpTracks[g].push({ start: tpCursor, dur: compDur, type: 'compute', label: r.id, tokens: r.tokens });
+      if (commPerReq > 0.3) {
+        tpTracks[g].push({ start: tpCursor + compDur, dur: commPerReq, type: 'comm', label: '', tokens: 0 });
+      }
+    }
+    tpCursor += compDur + commPerReq + (idx < reqs.length - 1 ? tpBatchGap : 0);
+  });
+  const tpTotalTime = Math.max(1, tpCursor);
+  const tpActiveCompute = reqs.reduce((s, r) => s + (r.cost / numGpus), 0) * numGpus;
+  const tpEff = Math.min(100, Math.round((tpActiveCompute / (tpTotalTime * numGpus)) * 100));
+
+  // 2. Pipeline Parallel (PP)
+  const ppVram = (weight / numGpus) + (baseKvPerGpu / numGpus);
+  const ppOom = ppVram > VRAM_LIMIT;
+
+  const chunks = isOpt ? 2 : 1;
+  const microReqs = [];
+  reqs.forEach(r => {
+    for (let c = 0; c < chunks; c++) {
+      microReqs.push({
+        id: chunks > 1 ? `${r.id}-${c+1}` : r.id,
+        cost: r.cost / chunks,
+        tokens: Math.round(r.tokens / chunks)
+      });
+    }
+  });
+
+  const ppTracks = Array.from({ length: numGpus }, () => []);
+  const gpuFreeAt = Array(numGpus).fill(0);
+  const p2pComm = latency * 0.25 * (hidden / 4096) * (isOpt ? 0.5 : 1.0);
+
+  microReqs.forEach(mr => {
+    let prevEnd = 0;
+    for (let g = 0; g < numGpus; g++) {
+      const isEdge = (g === 0 || g === numGpus - 1);
+      const skewMult = isEdge ? (1 + vocabSkew * 0.9) : (1 - (vocabSkew * 0.9) / Math.max(1, numGpus - 2));
+      const stageDur = (mr.cost / numGpus) * Math.max(0.4, skewMult);
+      const start = Math.max(gpuFreeAt[g], prevEnd);
+      ppTracks[g].push({ start, dur: stageDur, type: 'compute', label: mr.id, tokens: mr.tokens });
+      let end = start + stageDur;
+      if (g < numGpus - 1 && p2pComm > 0.3) {
+        ppTracks[g].push({ start: end, dur: p2pComm, type: 'comm', label: '', tokens: 0 });
+        end += p2pComm;
+      }
+      gpuFreeAt[g] = start + stageDur;
+      prevEnd = end;
+    }
+  });
+  const ppTotalTime = Math.max(1, ...gpuFreeAt);
+  const ppActiveCompute = ppTracks.flat().filter(b => b.type === 'compute').reduce((s, b) => s + b.dur, 0);
+  const ppEff = Math.min(100, Math.round((ppActiveCompute / (ppTotalTime * numGpus)) * 100));
+
+  // 3. Data Parallel (DP)
+  const dpVram = weight + (baseKvPerGpu / Math.min(numGpus, reqCount));
+  const dpOom = dpVram > VRAM_LIMIT;
+
+  const dpTracks = Array.from({ length: numGpus }, () => []);
+  const dpGpuTime = Array(numGpus).fill(0);
+  const dpQueue = isOpt ? [...reqs].sort((a, b) => b.cost - a.cost) : [...reqs];
+
+  dpQueue.forEach(r => {
+    let minG = 0;
+    for (let g = 1; g < numGpus; g++) {
+      if (dpGpuTime[g] < dpGpuTime[minG]) minG = g;
+    }
+    dpTracks[minG].push({ start: dpGpuTime[minG], dur: r.cost, type: 'compute', label: r.id, tokens: r.tokens });
+    dpGpuTime[minG] += r.cost;
+  });
+  const dpTotalTime = Math.max(1, ...dpGpuTime);
+  const dpActiveCompute = totalSingleGpuCompute;
+  const dpEff = Math.min(100, Math.round((dpActiveCompute / (dpTotalTime * numGpus)) * 100));
+
+  const results = [
+    {
+      key: 'tp',
+      name: `テンソル並列 (TP=${numGpus})`,
+      vram: tpVram,
+      oom: tpOom,
+      totalTime: tpTotalTime,
+      eff: tpEff,
+      tracks: tpTracks,
+      insight: tpOom
+        ? `1GPUあたりのVRAM消費が ${tpVram.toFixed(1)}GB となり上限(${VRAM_LIMIT}GB)を超過しています。並列数を増やしてください。`
+        : (numGpus > 8
+            ? `16 GPU構成ではノード間通信ペナルティと同期ステップ増により、オレンジ色のAllReduce待ちが支配的になります。`
+            : `全GPUで足並みを揃えて処理するためトークン長のばらつき(${tokenVariance}%)が大きくても負荷が偏りません。`)
+    },
+    {
+      key: 'pp',
+      name: `パイプライン並列 (PP=${numGpus})`,
+      vram: ppVram,
+      oom: ppOom,
+      totalTime: ppTotalTime,
+      eff: ppEff,
+      tracks: ppTracks,
+      insight: ppOom
+        ? `1GPUあたりのVRAM消費が ${ppVram.toFixed(1)}GB となり上限(${VRAM_LIMIT}GB)を超過しています。`
+        : `通信量は少ない一方、処理開始時（左上）と終了時（右下）の斜線バブルや、長文混入時のステージ渋滞が改善余地です。`
+    },
+    {
+      key: 'dp',
+      name: `データ並列 (DP=${numGpus})`,
+      vram: dpVram,
+      oom: dpOom,
+      totalTime: dpTotalTime,
+      eff: dpEff,
+      tracks: dpTracks,
+      insight: dpOom
+        ? `モデル重み(${weight}GB)を分割せず全GPUに複製するため、1GPUのVRAM上限(${VRAM_LIMIT}GB)を超えて起動不可(OOM)です。`
+        : (reqCount < numGpus
+            ? `リクエスト数(${reqCount}件)がGPU数(${numGpus}枚)より少ないため、完全に遊休状態(100%空白)のGPUが発生しています。`
+            : `トークン長のばらつき(${tokenVariance}%)が大きいほど、長文リクエストを引いたGPUの完了を他GPUが右側の空白で待ちます。`)
+    }
+  ];
+
+  const validResults = results.filter(r => !r.oom);
+  const fastestTime = validResults.length ? Math.min(...validResults.map(r => r.totalTime)) : null;
+  const globalMaxTime = validResults.length ? Math.max(...validResults.map(r => r.totalTime)) : Math.max(tpTotalTime, ppTotalTime, dpTotalTime);
+
+  const area = document.getElementById('resultsArea');
+  area.innerHTML = results.map(res => {
+    const isWinner = !res.oom && fastestTime !== null && Math.abs(res.totalTime - fastestTime) < 0.01;
+    const gapMs = Math.max(0, res.totalTime - idealTime);
+    const gapPct = res.totalTime > 0 ? Math.round((gapMs / res.totalTime) * 100) : 0;
+    const idealLeftPct = Math.min(99, (idealTime / globalMaxTime) * 100);
+
+    let timelineHtml = '';
+    if (res.oom) {
+      timelineHtml = `<div class="oom-overlay">⚠️ Out of Memory (OOM): 必要VRAM ${res.vram.toFixed(1)} GB &gt; 上限 ${VRAM_LIMIT} GB — この並列数では実行できません</div>`;
+    } else {
+      const rowsHtml = res.tracks.map((blocks, gIdx) => {
+        const blocksHtml = blocks.map(b => {
+          const left = (b.start / globalMaxTime) * 100;
+          const width = Math.max(0.35, (b.dur / globalMaxTime) * 100);
+          const showLabel = width > 2.8 ? b.label : '';
+          const tip = b.label ? `${b.label} (${b.tokens} tok / ${b.dur.toFixed(1)}ms)` : `通信待ち (${b.dur.toFixed(1)}ms)`;
+          return `<div class="block ${b.type}" style="left:${left}%; width:${width}%;" title="${tip}">${showLabel}</div>`;
+        }).join('');
+        return `<div class="gpu-row"><div class="gpu-label">GPU ${gIdx}</div><div class="track">${blocksHtml}</div></div>`;
+      }).join('');
+
+      timelineHtml = `
+        <div class="scale-note">
+          <span>0 ms</span>
+          <span>表示スケール上限: ${globalMaxTime.toFixed(1)} ms</span>
+        </div>
+        <div class="timeline-wrapper">
+          <div class="ideal-line" style="left: calc(66px + (100% - 66px) * ${idealLeftPct / 100});">
+            <div class="ideal-tag">理論最短 ${idealTime.toFixed(0)}ms</div>
+          </div>
+          ${rowsHtml}
+        </div>
+      `;
+    }
+
+    return `
+      <div class="sim-card ${isWinner ? 'winner' : ''}">
+        <div class="sim-header">
+          <div class="sim-title-wrap">
+            <h2 class="sim-title">${res.name}</h2>
+            ${isWinner ? `<span class="winner-badge">🏆 この条件で最速</span>` : ''}
+            <span class="vram-badge ${res.oom ? 'oom' : ''}">VRAM / GPU: ${res.vram.toFixed(1)} GB</span>
+          </div>
+          ${res.oom ? '' : `
+          <div class="metrics-row">
+            <div class="metric-box"><span class="lbl">完了時間</span><strong>${res.totalTime.toFixed(1)} ms</strong></div>
+            <div class="metric-box"><span class="lbl">実効計算効率</span><strong>${res.eff} %</strong></div>
+            <div class="metric-box"><span class="lbl">短縮可能な改善余地</span><strong class="gap">-${gapMs.toFixed(1)} ms (${gapPct}%)</strong></div>
+          </div>
+          `}
+        </div>
+        ${timelineHtml}
+        <div class="insight-bar">${res.insight}</div>
+      </div>
+    `;
+  }).join('');
+}
+
+render();
+</script>
+</body>
+</html>

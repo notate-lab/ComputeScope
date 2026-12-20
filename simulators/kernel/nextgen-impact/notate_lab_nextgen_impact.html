@@ -1,0 +1,1051 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Notate-lab Kernel Next-Gen — Linux Kernel &amp; Scheduler / I/O Impact</title>
+  <style>
+    :root {
+      --bg-base: #0b0e14;
+      --bg-panel: #131822;
+      --bg-card: #1a2130;
+      --border: #2a3447;
+      --text-main: #e6edf3;
+      --text-muted: #8b949e;
+      --accent: #38bdf8;
+      --accent-glow: rgba(56, 189, 248, 0.22);
+
+      --c-compute: #3b82f6;
+      --c-kernel: #f59e0b;
+      --c-bubble: #334155;
+      --c-ideal: #10b981;
+      --c-danger: #ef4444;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans", "Noto Sans JP", sans-serif;
+      background-color: var(--bg-base);
+      color: var(--text-main);
+      line-height: 1.5;
+      padding: 20px;
+    }
+
+    .container { max-width: 1420px; margin: 0 auto; }
+
+    /* Header (Notate-lab スタイル踏襲) */
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 16px;
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 18px;
+    }
+    .brand { display: flex; align-items: center; gap: 14px; }
+    .brand-logo {
+      width: 56px;
+      height: 56px;
+      border-radius: 10px;
+      background: #ffffff;
+      padding: 2px;
+      object-fit: contain;
+      border: 1px solid var(--border);
+    }
+    .brand-title h1 { font-size: 1.38rem; font-weight: 700; letter-spacing: 0.02em; }
+    .brand-title p { font-size: 0.74rem; color: var(--accent); letter-spacing: 0.12em; font-weight: 600; }
+
+    .nav-tabs { display: flex; gap: 10px; flex-wrap: wrap; }
+    .tab-group {
+      display: flex;
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 4px;
+      gap: 4px;
+    }
+    .tab-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      padding: 7px 14px;
+      border-radius: 6px;
+      font-size: 0.83rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .tab-btn.active {
+      background: var(--accent);
+      color: #0b0e14;
+    }
+
+    /* 導入インパクト KPI サマリーバナー */
+    .kpi-banner {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+    @media (max-width: 900px) {
+      .kpi-banner { grid-template-columns: repeat(2, 1fr); }
+    }
+    .kpi-card {
+      background: linear-gradient(145deg, var(--bg-panel), var(--bg-card));
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+    }
+    .kpi-card.accent-border { border-color: rgba(16, 185, 129, 0.5); }
+    .kpi-label { font-size: 0.75rem; color: var(--text-muted); font-weight: 600; margin-bottom: 4px; }
+    .kpi-value { font-size: 1.55rem; font-weight: 800; font-family: monospace; color: var(--c-ideal); }
+    .kpi-value.blue { color: var(--accent); }
+    .kpi-sub { font-size: 0.74rem; color: var(--text-muted); margin-top: 2px; }
+
+    /* Toolbar */
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      align-items: center;
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 18px;
+      margin-bottom: 18px;
+    }
+    .control-group { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .control-label { font-size: 0.8rem; color: var(--text-muted); font-weight: 600; }
+
+    .pill-group {
+      display: flex;
+      gap: 4px;
+      background: var(--bg-base);
+      padding: 3px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+    }
+    .pill-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      padding: 5px 10px;
+      border-radius: 4px;
+      font-size: 0.8rem;
+      cursor: pointer;
+      font-weight: 500;
+    }
+    .pill-btn.active {
+      background: var(--bg-card);
+      color: var(--text-main);
+      border: 1px solid var(--accent);
+    }
+
+    .toggle-opt {
+      margin-left: auto;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--bg-card);
+      padding: 6px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      cursor: pointer;
+      user-select: none;
+    }
+    .toggle-opt input { accent-color: var(--accent); width: 16px; height: 16px; cursor: pointer; }
+    .toggle-opt span { font-size: 0.84rem; font-weight: 600; color: var(--accent); }
+
+    /* Main Grid */
+    .main-grid {
+      display: grid;
+      grid-template-columns: 350px 1fr;
+      gap: 20px;
+    }
+    @media (max-width: 1024px) {
+      .main-grid { grid-template-columns: 1fr; }
+    }
+
+    .panel {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+    }
+    .panel-section { margin-bottom: 18px; }
+    .panel-section:last-child { margin-bottom: 0; }
+    .panel-section h3 {
+      font-size: 0.82rem;
+      color: var(--accent);
+      letter-spacing: 0.04em;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 6px;
+      margin-bottom: 12px;
+    }
+
+    .slider-item { margin-bottom: 12px; }
+    .slider-header { display: flex; justify-content: space-between; font-size: 0.82rem; margin-bottom: 4px; }
+    .slider-val { font-family: monospace; color: var(--accent); font-weight: 700; }
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+      height: 5px;
+      background: var(--bg-base);
+      border-radius: 4px;
+    }
+
+    /* Visualization Area */
+    .viz-area { display: flex; flex-direction: column; gap: 14px; }
+
+    .legend-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      align-items: center;
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 11px 16px;
+      font-size: 0.8rem;
+    }
+    .legend-item { display: flex; align-items: center; gap: 6px; }
+    .swatch { width: 14px; height: 14px; border-radius: 3px; display: inline-block; }
+    .swatch.compute { background: var(--c-compute); }
+    .swatch.kernel { background: var(--c-kernel); }
+    .swatch.bubble { background: var(--c-bubble); border: 1px dashed #64748b; }
+    .swatch.ideal { width: 3px; height: 16px; background: var(--c-ideal); }
+
+    .cards-grid { display: grid; grid-template-columns: 1fr; gap: 14px; }
+
+    .sim-card {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 15px 16px;
+      position: relative;
+    }
+    .sim-card.highlight {
+      border-color: var(--accent);
+      box-shadow: 0 0 18px var(--accent-glow);
+    }
+    .sim-card.nextgen {
+      border-color: var(--c-ideal);
+      box-shadow: 0 0 18px rgba(16, 185, 129, 0.18);
+    }
+
+    .card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 8px;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .card-title { font-size: 0.96rem; font-weight: 700; }
+    .card-badge {
+      font-size: 0.72rem;
+      padding: 2px 8px;
+      border-radius: 4px;
+      background: var(--bg-card);
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+      margin-left: 8px;
+    }
+    .card-badge.new {
+      background: rgba(16, 185, 129, 0.15);
+      color: var(--c-ideal);
+      border-color: rgba(16, 185, 129, 0.4);
+      font-weight: 700;
+    }
+    .card-desc {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      margin-bottom: 10px;
+    }
+    .card-metrics { display: flex; gap: 16px; font-size: 0.82rem; font-family: monospace; }
+    .metric-val { font-weight: 700; color: var(--text-main); }
+    .metric-good { color: var(--c-ideal); }
+    .metric-warn { color: var(--c-kernel); }
+
+    .timeline-wrapper {
+      position: relative;
+      background: var(--bg-base);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 10px 8px;
+      overflow: hidden;
+    }
+    .worker-row {
+      display: flex;
+      align-items: center;
+      height: 16px;
+      margin-bottom: 4px;
+    }
+    .worker-row:last-child { margin-bottom: 0; }
+    .worker-label {
+      width: 68px;
+      font-size: 0.7rem;
+      font-family: monospace;
+      color: var(--text-muted);
+      flex-shrink: 0;
+    }
+    .track {
+      flex: 1;
+      height: 12px;
+      background: rgba(255,255,255,0.02);
+      border-radius: 2px;
+      display: flex;
+      position: relative;
+      overflow: hidden;
+    }
+    .seg { height: 100%; transition: width 0.18s ease; }
+    .seg-compute { background: var(--c-compute); }
+    .seg-kernel { background: var(--c-kernel); }
+    .seg-bubble {
+      background: repeating-linear-gradient(
+        45deg,
+        #1e293b,
+        #1e293b 4px,
+        #334155 4px,
+        #334155 8px
+      );
+    }
+
+    .ideal-line {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 2px;
+      background: var(--c-ideal);
+      z-index: 5;
+      pointer-events: none;
+    }
+    .ideal-tag {
+      position: absolute;
+      top: 2px;
+      transform: translateX(4px);
+      font-size: 0.65rem;
+      color: var(--c-ideal);
+      font-family: monospace;
+      font-weight: 700;
+      white-space: nowrap;
+      background: rgba(11, 14, 20, 0.88);
+      padding: 0 4px;
+      border-radius: 3px;
+    }
+
+    /* eBPF What-If Panel */
+    .ebpf-box { display: none; flex-direction: column; gap: 12px; }
+    .ebpf-box.active { display: flex; }
+    .ebpf-desc { font-size: 0.79rem; color: var(--text-muted); }
+    textarea {
+      width: 100%;
+      height: 240px;
+      background: var(--bg-base);
+      color: #a5d6ff;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 10px;
+      font-family: monospace;
+      font-size: 0.76rem;
+      resize: vertical;
+    }
+    .btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .btn-action {
+      background: var(--accent);
+      color: #0b0e14;
+      border: none;
+      padding: 8px 14px;
+      border-radius: 6px;
+      font-weight: 700;
+      font-size: 0.82rem;
+      cursor: pointer;
+    }
+    .btn-secondary {
+      background: var(--bg-card);
+      color: var(--text-main);
+      border: 1px solid var(--border);
+      padding: 8px 14px;
+      border-radius: 6px;
+      font-weight: 600;
+      font-size: 0.82rem;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div class="brand">
+      <img src="data:image/png;base64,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" alt="Notate Logo" class="brand-logo" />
+      <div class="brand-title">
+        <h1 id="headerTitle">Notate-lab I/O &amp; Zero-Copy Impact</h1>
+        <p id="headerSub">NEXT-GEN LINUX KERNEL ALGORITHM PROOF SIMULATOR</p>
+      </div>
+    </div>
+
+    <div class="nav-tabs">
+      <div class="tab-group">
+        <button id="domainIo" class="tab-btn active" onclick="switchDomain('io')">① I/O・Zero-Copy Rx 導入効果</button>
+        <button id="domainCpu" class="tab-btn" onclick="switchDomain('cpu')">② スケジューラ・sched_ext 導入効果</button>
+      </div>
+      <div class="tab-group">
+        <button id="btnModeSim" class="tab-btn active" onclick="switchMode('sim')">シミュレーター (Dummy)</button>
+        <button id="btnModeEbpf" class="tab-btn" onclick="switchMode('ebpf')">実測eBPF + 仮想導入(What-If)</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 導入効果 KPI サマリー -->
+  <div class="kpi-banner">
+    <div class="kpi-card accent-border">
+      <div class="kpi-label">総完了時間の短縮率（従来標準 → 最先端）</div>
+      <div class="kpi-value" id="kpiTimeCut">-68.4%</div>
+      <div class="kpi-sub" id="kpiTimeSub">1,420 μs → 448 μs（3.17x 高速化）</div>
+    </div>
+    <div class="kpi-card accent-border">
+      <div class="kpi-label">無駄な待ちバブル削減量</div>
+      <div class="kpi-value" id="kpiBubbleCut">-89.2%</div>
+      <div class="kpi-sub" id="kpiBubbleSub">I/O・キュー待機による遊休時間を解消</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">カーネル・Syscall/コピー負荷削減</div>
+      <div class="kpi-value blue" id="kpiKernCut">-85.0%</div>
+      <div class="kpi-sub" id="kpiKernSub">ゼロコピー / カーネルバイパス効果</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">ハードウェア理論限界への到達度</div>
+      <div class="kpi-value blue" id="kpiEff">91%</div>
+      <div class="kpi-sub" id="kpiEffSub">従来標準の実行効率: 28%</div>
+    </div>
+  </div>
+
+  <!-- Toolbar -->
+  <div class="toolbar" id="simToolbar">
+    <div class="control-group">
+      <span class="control-label">並列ワーカー:</span>
+      <div class="pill-group" id="workerPills">
+        <button class="pill-btn" data-val="2">2 Core</button>
+        <button class="pill-btn active" data-val="4">4 Core</button>
+        <button class="pill-btn" data-val="8">8 Core</button>
+        <button class="pill-btn" data-val="16">16 Core</button>
+      </div>
+    </div>
+
+    <div class="control-group" id="presetContainer">
+      <span class="control-label">ユースケース:</span>
+      <div class="pill-group" id="presetPills"></div>
+    </div>
+
+    <label class="toggle-opt">
+      <input type="checkbox" id="optToggle" checked onchange="updateSim()" />
+      <span>実験的・最先端最適化を有効化 (Next-Gen)</span>
+    </label>
+  </div>
+
+  <div class="main-grid">
+    <aside class="panel">
+      <!-- I/O パラメータ -->
+      <div id="ioControls">
+        <div class="panel-section">
+          <h3>① I/O 構造・キュー設定</h3>
+          <div class="slider-item">
+            <div class="slider-header"><span>I/O ブロックサイズ</span><span class="slider-val" id="vBlock">16 KB</span></div>
+            <input type="range" id="sBlock" min="4" max="512" step="4" value="16" oninput="updateSim()" />
+          </div>
+          <div class="slider-item">
+            <div class="slider-header"><span>キュー深度 (Queue Depth)</span><span class="slider-val" id="vQd">32</span></div>
+            <input type="range" id="sQd" min="1" max="128" step="1" value="32" oninput="updateSim()" />
+          </div>
+          <div class="slider-item">
+            <div class="slider-header"><span>総リクエスト数</span><span class="slider-val" id="vReqs">128 件</span></div>
+            <input type="range" id="sReqs" min="32" max="256" step="16" value="128" oninput="updateSim()" />
+          </div>
+        </div>
+
+        <div class="panel-section">
+          <h3>② カーネル・メモリコピー負荷</h3>
+          <div class="slider-item">
+            <div class="slider-header"><span>ページキャッシュヒット率</span><span class="slider-val" id="vCache">25 %</span></div>
+            <input type="range" id="sCache" min="0" max="95" step="5" value="25" oninput="updateSim()" />
+          </div>
+          <div class="slider-item">
+            <div class="slider-header"><span>Syscall / メモリコピー負荷</span><span class="slider-val" id="vSys">14 μs</span></div>
+            <input type="range" id="sSys" min="2" max="50" step="1" value="14" oninput="updateSim()" />
+          </div>
+        </div>
+
+        <div class="panel-section">
+          <h3>③ デバイス遅延・ロングテール</h3>
+          <div class="slider-item">
+            <div class="slider-header"><span>NVMe / NIC ハードウェア遅延</span><span class="slider-val" id="vNvme">80 μs</span></div>
+            <input type="range" id="sNvme" min="10" max="400" step="10" value="80" oninput="updateSim()" />
+          </div>
+          <div class="slider-item">
+            <div class="slider-header"><span>レイテンシばらつき (ロングテール度)</span><span class="slider-val" id="vTail">35 %</span></div>
+            <input type="range" id="sTail" min="0" max="100" step="5" value="35" oninput="updateSim()" />
+          </div>
+        </div>
+      </div>
+
+      <!-- CPU パラメータ -->
+      <div id="cpuControls" style="display:none;">
+        <div class="panel-section">
+          <h3>① タスク・依存チェーン構造</h3>
+          <div class="slider-item">
+            <div class="slider-header"><span>アクティブスレッド数</span><span class="slider-val" id="vThreads">24 本</span></div>
+            <input type="range" id="sThreads" min="4" max="128" step="4" value="24" oninput="updateSim()" />
+          </div>
+          <div class="slider-item">
+            <div class="slider-header"><span>1タスクあたりの純粋計算量</span><span class="slider-val" id="vWork">120 μs</span></div>
+            <input type="range" id="sWork" min="20" max="400" step="10" value="120" oninput="updateSim()" />
+          </div>
+          <div class="slider-item">
+            <div class="slider-header"><span>タスク間 Wake-up 依存連鎖度</span><span class="slider-val" id="vChain">65 %</span></div>
+            <input type="range" id="sChain" min="0" max="100" step="5" value="65" oninput="updateSim()" />
+          </div>
+        </div>
+
+        <div class="panel-section">
+          <h3>② cgroup CPU帯域制限</h3>
+          <div class="slider-item">
+            <div class="slider-header"><span>cgroup CPUクォータ制限</span><span class="slider-val" id="vQuota">70 %</span></div>
+            <input type="range" id="sQuota" min="20" max="100" step="5" value="70" oninput="updateSim()" />
+          </div>
+          <div class="slider-item">
+            <div class="slider-header"><span>CFS 割り当て周期</span><span class="slider-val" id="vPeriod">100 ms</span></div>
+            <input type="range" id="sPeriod" min="10" max="200" step="10" value="100" oninput="updateSim()" />
+          </div>
+        </div>
+
+        <div class="panel-section">
+          <h3>③ NUMA / キャッシュ競合</h3>
+          <div class="slider-item">
+            <div class="slider-header"><span>コンテキストスイッチ負荷</span><span class="slider-val" id="vCtx">16 μs</span></div>
+            <input type="range" id="sCtx" min="2" max="60" step="1" value="16" oninput="updateSim()" />
+          </div>
+          <div class="slider-item">
+            <div class="slider-header"><span>NUMA / LLC キャッシュ汚染率</span><span class="slider-val" id="vContention">45 %</span></div>
+            <input type="range" id="sContention" min="0" max="100" step="5" value="45" oninput="updateSim()" />
+          </div>
+        </div>
+      </div>
+
+      <!-- eBPF What-If モード -->
+      <div id="ebpfControls" class="ebpf-box">
+        <div class="panel-section">
+          <h3>実測 eBPF トレース + 仮想導入予測</h3>
+          <p class="ebpf-desc">
+            現行サーバーで計測した実測値（Baseline）を入力すると、<strong>「最先端アルゴリズムを導入した場合の改善予測（What-If）」</strong>を自動算出して並べて比較します。
+          </p>
+        </div>
+        <textarea id="ebpfJsonInput" spellcheck="false"></textarea>
+        <div class="btn-row">
+          <button class="btn-action" onclick="renderFromEbpf()">実測＋導入予測を描画</button>
+          <button class="btn-secondary" onclick="loadSampleEbpf(); renderFromEbpf();">サンプル読込</button>
+        </div>
+      </div>
+    </aside>
+
+    <main class="viz-area">
+      <div class="legend-bar">
+        <div class="legend-item"><span class="swatch compute"></span><span id="legComp">ユーザー空間処理 (Compute)</span></div>
+        <div class="legend-item"><span class="swatch kernel"></span><span id="legKern">カーネル・Syscall・コピー負荷</span></div>
+        <div class="legend-item"><span class="swatch bubble"></span><span id="legBubb">I/O・キュー待機バブル (改善余地)</span></div>
+        <div class="legend-item"><span class="swatch ideal"></span><span>理論最短完了時間（理想ベースライン）</span></div>
+        <span style="margin-left:auto; color:var(--text-muted); font-size:0.75rem;">※全方式共通の時間軸スケールで比較表示</span>
+      </div>
+
+      <div class="cards-grid" id="cardsContainer"></div>
+    </main>
+  </div>
+</div>
+
+<script>
+  let state = {
+    domain: 'io',
+    mode: 'sim',
+    workers: 4,
+    preset: 'web',
+    optimized: true,
+    // I/O params
+    blockKb: 16,
+    qd: 32,
+    reqs: 128,
+    cacheHit: 25,
+    sysCost: 14,
+    nvmeLat: 80,
+    tail: 35,
+    // CPU params
+    threads: 24,
+    workUs: 120,
+    chain: 65,
+    quotaPct: 70,
+    periodMs: 100,
+    ctxCost: 16,
+    contention: 45
+  };
+
+  const ioPresets = {
+    web: { label: 'Webログ (小サイズランダム)', blockKb: 16, qd: 32, reqs: 128, cacheHit: 25, sysCost: 14, nvmeLat: 80, tail: 35 },
+    ai:  { label: 'AI推論/GPU転送 (大容量DMA)', blockKb: 256, qd: 64, reqs: 128, cacheHit: 10, sysCost: 18, nvmeLat: 130, tail: 20 },
+    db:  { label: 'DBトランザクション (ロングテール)', blockKb: 8, qd: 16, reqs: 128, cacheHit: 40, sysCost: 22, nvmeLat: 200, tail: 80 }
+  };
+
+  const cpuPresets = {
+    ai_pipe: { label: 'AI推論パイプライン (依存連鎖)', threads: 24, workUs: 120, chain: 75, quotaPct: 75, periodMs: 100, ctxCost: 16, contention: 45 },
+    k8s:     { label: 'コンテナ過密環境 (cgroup制限)', threads: 48, workUs: 150, chain: 40, quotaPct: 50, periodMs: 50,  ctxCost: 24, contention: 60 },
+    hft:     { label: '低レイテンシAPI (p99スパイク)', threads: 32, workUs: 180, chain: 85, quotaPct: 80, periodMs: 20,  ctxCost: 28, contention: 75 }
+  };
+
+  function renderPresetPills() {
+    const container = document.getElementById('presetPills');
+    const map = state.domain === 'io' ? ioPresets : cpuPresets;
+    const keys = Object.keys(map);
+    if (!map[state.preset]) state.preset = keys[0];
+
+    container.innerHTML = keys.map(k => `
+      <button class="pill-btn ${state.preset === k ? 'active' : ''}" data-preset="${k}">${map[k].label}</button>
+    `).join('');
+
+    container.querySelectorAll('.pill-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        container.querySelectorAll('.pill-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        state.preset = btn.dataset.preset;
+        Object.assign(state, map[state.preset]);
+        syncSliders();
+        renderAll();
+      });
+    });
+  }
+
+  document.querySelectorAll('#workerPills .pill-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#workerPills .pill-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      state.workers = parseInt(btn.dataset.val, 10);
+      renderAll();
+    });
+  });
+
+  function syncSliders() {
+    document.getElementById('sBlock').value = state.blockKb;
+    document.getElementById('sQd').value = state.qd;
+    document.getElementById('sReqs').value = state.reqs;
+    document.getElementById('sCache').value = state.cacheHit;
+    document.getElementById('sSys').value = state.sysCost;
+    document.getElementById('sNvme').value = state.nvmeLat;
+    document.getElementById('sTail').value = state.tail;
+
+    document.getElementById('sThreads').value = state.threads;
+    document.getElementById('sWork').value = state.workUs;
+    document.getElementById('sChain').value = state.chain;
+    document.getElementById('sQuota').value = state.quotaPct;
+    document.getElementById('sPeriod').value = state.periodMs;
+    document.getElementById('sCtx').value = state.ctxCost;
+    document.getElementById('sContention').value = state.contention;
+  }
+
+  function switchDomain(domain) {
+    state.domain = domain;
+    document.getElementById('domainIo').classList.toggle('active', domain === 'io');
+    document.getElementById('domainCpu').classList.toggle('active', domain === 'cpu');
+    document.getElementById('ioControls').style.display = domain === 'io' ? 'block' : 'none';
+    document.getElementById('cpuControls').style.display = domain === 'cpu' ? 'block' : 'none';
+
+    if (domain === 'io') {
+      document.getElementById('headerTitle').textContent = 'Notate-lab I/O & Zero-Copy Impact';
+      document.getElementById('legComp').textContent = 'ユーザー空間処理 (Compute)';
+      document.getElementById('legKern').textContent = 'カーネル・Syscall・メモリコピー負荷';
+      document.getElementById('legBubb').textContent = 'I/O・キュー待機バブル (改善余地)';
+    } else {
+      document.getElementById('headerTitle').textContent = 'Notate-lab Scheduler & sched_ext Impact';
+      document.getElementById('legComp').textContent = 'タスク実行 (User Running)';
+      document.getElementById('legKern').textContent = 'コンテキストスイッチ・NUMA/ロック待ち';
+      document.getElementById('legBubb').textContent = '依存待ち・cgroup Throttled バブル';
+    }
+
+    renderPresetPills();
+    if (state.mode === 'ebpf') {
+      loadSampleEbpf();
+      renderFromEbpf();
+    } else {
+      renderAll();
+    }
+  }
+
+  function switchMode(mode) {
+    state.mode = mode;
+    document.getElementById('btnModeSim').classList.toggle('active', mode === 'sim');
+    document.getElementById('btnModeEbpf').classList.toggle('active', mode === 'ebpf');
+    document.getElementById('ioControls').style.display = (mode === 'sim' && state.domain === 'io') ? 'block' : 'none';
+    document.getElementById('cpuControls').style.display = (mode === 'sim' && state.domain === 'cpu') ? 'block' : 'none';
+    document.getElementById('simToolbar').style.display = mode === 'sim' ? 'flex' : 'none';
+    document.getElementById('ebpfControls').classList.toggle('active', mode === 'ebpf');
+
+    if (mode === 'ebpf') {
+      if (!document.getElementById('ebpfJsonInput').value.trim()) loadSampleEbpf();
+      renderFromEbpf();
+    } else {
+      renderAll();
+    }
+  }
+
+  function updateSim() {
+    state.blockKb = parseInt(document.getElementById('sBlock').value, 10);
+    state.qd = parseInt(document.getElementById('sQd').value, 10);
+    state.reqs = parseInt(document.getElementById('sReqs').value, 10);
+    state.cacheHit = parseInt(document.getElementById('sCache').value, 10);
+    state.sysCost = parseInt(document.getElementById('sSys').value, 10);
+    state.nvmeLat = parseInt(document.getElementById('sNvme').value, 10);
+    state.tail = parseInt(document.getElementById('sTail').value, 10);
+
+    state.threads = parseInt(document.getElementById('sThreads').value, 10);
+    state.workUs = parseInt(document.getElementById('sWork').value, 10);
+    state.chain = parseInt(document.getElementById('sChain').value, 10);
+    state.quotaPct = parseInt(document.getElementById('sQuota').value, 10);
+    state.periodMs = parseInt(document.getElementById('sPeriod').value, 10);
+    state.ctxCost = parseInt(document.getElementById('sCtx').value, 10);
+    state.contention = parseInt(document.getElementById('sContention').value, 10);
+
+    state.optimized = document.getElementById('optToggle').checked;
+    renderAll();
+  }
+
+  function simulateIo() {
+    const { workers, blockKb, qd, reqs, cacheHit, sysCost, nvmeLat, tail, optimized } = state;
+    const reqPerWorker = Math.ceil(reqs / workers);
+    const missRate = (100 - cacheHit) / 100;
+    const unitCompute = 7 + blockKb * 0.16;
+    const nvmeMaxParallel = 64;
+    const effectiveQd = Math.min(qd, reqPerWorker);
+
+    const idealWaves = Math.ceil(reqPerWorker / Math.min(nvmeMaxParallel, Math.max(1, qd)));
+    const idealTime = Math.round(reqPerWorker * unitCompute * 0.8 + idealWaves * nvmeLat * missRate * 0.22);
+
+    const methods = [
+      {
+        name: '① 現行標準: epoll + 従来ソケット/ファイル I/O',
+        badge: 'Baseline（カーネル空間コピー + コンテキストスイッチ）',
+        desc: 'カーネルバッファからユーザー空間へのメモリコピーと、スレッドプール上限による待機バブルが発生。',
+        styleClass: '',
+        calcWorker: (wIdx) => {
+          const skew = 1 + ((wIdx % 2) * 0.18 * (tail / 100));
+          const epollQd = Math.min(effectiveQd, 8);
+          const waves = Math.ceil(reqPerWorker / epollQd);
+          const comp = reqPerWorker * unitCompute;
+          const kern = reqPerWorker * sysCost * 1.15;
+          const bubb = waves * nvmeLat * missRate * skew;
+          return { comp, kern, bubb };
+        }
+      },
+      {
+        name: '② 現行改良: 標準 io_uring (SQ/CQ バッチ共有)',
+        badge: 'Linux 6.x 標準（Syscall削減）',
+        desc: 'サブミッションの一括発行によりシステムコール回数は激減するが、データコピーと割り込みは残存。',
+        styleClass: 'highlight',
+        calcWorker: (wIdx) => {
+          const skew = 1 + ((wIdx === workers - 1 ? 0.22 : 0.05) * (tail / 100));
+          const batchSubmits = Math.ceil(reqPerWorker / effectiveQd);
+          const waves = Math.ceil(reqPerWorker / Math.min(effectiveQd, nvmeMaxParallel));
+          const comp = reqPerWorker * unitCompute;
+          const kern = batchSubmits * sysCost * 1.2 + (reqPerWorker * blockKb * 0.03);
+          const bubb = waves * nvmeLat * missRate * skew * 0.75;
+          return { comp, kern, bubb };
+        }
+      },
+      {
+        name: '③ 最先端導入: io_uring Zero-Copy Rx + Refill Ring + DMA-BUF',
+        badge: 'Next-Gen（NIC/NVMe ⇄ ユーザー/GPU メモリ直接DMA転送）',
+        desc: 'Header/Data Split と Refill Ring によりカーネル空間のコピーを完全バイパス。CPUとI/Oの完全パイプライン化を実現。',
+        styleClass: 'nextgen',
+        isNextGen: true,
+        calcWorker: (wIdx) => {
+          const skew = 1 + ((wIdx === workers - 1 ? 0.08 : 0.01) * (tail / 100));
+          const waves = Math.ceil(reqPerWorker / Math.min(effectiveQd, nvmeMaxParallel));
+          const pipelineOverlap = Math.min(0.88, (effectiveQd - 1) / 28);
+          const comp = reqPerWorker * unitCompute * (optimized ? 0.80 : 0.95);
+          const kern = optimized ? Math.ceil(reqPerWorker / effectiveQd) * 1.5 : Math.ceil(reqPerWorker / effectiveQd) * 4.5;
+          const rawBubb = waves * nvmeLat * missRate * skew;
+          const bubb = Math.max(nvmeLat * missRate * 0.15, rawBubb * (1 - pipelineOverlap * (optimized ? 0.88 : 0.55)));
+          return { comp, kern, bubb };
+        }
+      }
+    ];
+
+    return { idealTime, methods };
+  }
+
+  function simulateCpu() {
+    const { workers, threads, workUs, chain, quotaPct, periodMs, ctxCost, contention, optimized } = state;
+    const threadsPerCore = Math.max(1, threads / workers);
+    const totalRawCompute = (threads * workUs) / workers;
+    const idealTime = Math.round(totalRawCompute);
+
+    const throttleRatio = quotaPct < 100
+      ? ((100 - quotaPct) / quotaPct) * (1 + (100 / periodMs) * 0.22)
+      : 0;
+
+    const methods = [
+      {
+        name: '① 現行標準: 標準 EEVDF / CFS スケジューラ',
+        badge: 'Baseline（タスク間依存関係が見えずクリティカルパスが遅延）',
+        desc: '全スレッドを均等に扱うため、他スレッドをブロックしている重要タスクが後回しになりロングテールバブルが発生。',
+        styleClass: '',
+        calcWorker: (wIdx) => {
+          const skew = 1 + ((wIdx === workers - 1 ? 0.45 : (wIdx % 2) * 0.15) * (chain / 100));
+          const cachePenalty = 1 + (contention / 100) * 0.4;
+          const comp = totalRawCompute * cachePenalty * skew;
+          const kern = threadsPerCore * ctxCost * (1 + contention / 80);
+          const chainWait = Math.max(0, threadsPerCore - 1) * workUs * 0.24 * (chain / 100) * skew;
+          const throttled = (comp + kern) * throttleRatio;
+          return { comp, kern, bubb: chainWait + throttled };
+        }
+      },
+      {
+        name: '② 現行改良: CPUピニング (cpuset) + NUMAローカル化',
+        badge: 'Linux 既存チューニング（L1/L2キャッシュ温存）',
+        desc: 'コア間マイグレーションとクロスNUMA遅延は解消するが、依存連鎖によるブロッキング待機は残存。',
+        styleClass: 'highlight',
+        calcWorker: (wIdx) => {
+          const skew = 1 + ((wIdx === workers - 1 ? 0.35 : 0.06) * (chain / 100));
+          const cachePenalty = 1 + (contention / 100) * 0.08;
+          const comp = totalRawCompute * cachePenalty * skew;
+          const kern = threadsPerCore * ctxCost * 0.55;
+          const chainWait = Math.max(0, threadsPerCore - 1) * workUs * 0.18 * (chain / 100) * skew;
+          const throttled = (comp + kern) * throttleRatio * 0.55;
+          return { comp, kern, bubb: chainWait + throttled };
+        }
+      },
+      {
+        name: '③ 最先端導入: sched_ext (scx_lavd + scx_layered 依存度優先)',
+        badge: 'Next-Gen（Wake-up連鎖からクリティカル度を動的算出し優先実行）',
+        desc: 'タスク間の依存チェーンとHFI/キャッシュ局所性をリアルタイム解析し、ボトルネックタスクの仮想デッドラインを前倒ししてバブルを消滅。',
+        styleClass: 'nextgen',
+        isNextGen: true,
+        calcWorker: (wIdx) => {
+          const skew = 1 + ((wIdx === workers - 1 ? 0.06 : 0.01) * (chain / 100));
+          const comp = totalRawCompute * (optimized ? 0.96 : 1.02) * skew;
+          const kern = optimized ? ctxCost * 1.4 : ctxCost * 3.2;
+          const chainWait = Math.max(0, threadsPerCore - 1) * workUs * (optimized ? 0.02 : 0.08) * (chain / 100);
+          const throttled = optimized ? (comp * throttleRatio * 0.12) : (comp * throttleRatio * 0.3);
+          return { comp, kern, bubb: chainWait + throttled };
+        }
+      }
+    ];
+
+    return { idealTime, methods };
+  }
+
+  function renderAll() {
+    document.getElementById('vBlock').textContent = `${state.blockKb} KB`;
+    document.getElementById('vQd').textContent = `${state.qd}`;
+    document.getElementById('vReqs').textContent = `${state.reqs} 件`;
+    document.getElementById('vCache').textContent = `${state.cacheHit} %`;
+    document.getElementById('vSys').textContent = `${state.sysCost} μs`;
+    document.getElementById('vNvme').textContent = `${state.nvmeLat} μs`;
+    document.getElementById('vTail').textContent = `${state.tail} %`;
+
+    document.getElementById('vThreads').textContent = `${state.threads} 本`;
+    document.getElementById('vWork').textContent = `${state.workUs} μs`;
+    document.getElementById('vChain').textContent = `${state.chain} %`;
+    document.getElementById('vQuota').textContent = `${state.quotaPct} %`;
+    document.getElementById('vPeriod').textContent = `${state.periodMs} ms`;
+    document.getElementById('vCtx').textContent = `${state.ctxCost} μs`;
+    document.getElementById('vContention').textContent = `${state.contention} %`;
+
+    const { idealTime, methods } = state.domain === 'io' ? simulateIo() : simulateCpu();
+
+    let globalMaxTime = idealTime;
+    const evaluated = methods.map(m => {
+      const rows = [];
+      let methodTotal = 0;
+      let sumComp = 0, sumKern = 0, sumBubb = 0;
+
+      for (let i = 0; i < state.workers; i++) {
+        const { comp, kern, bubb } = m.calcWorker(i);
+        const total = comp + kern + bubb;
+        if (total > methodTotal) methodTotal = total;
+        if (total > globalMaxTime) globalMaxTime = total;
+        sumComp += comp; sumKern += kern; sumBubb += bubb;
+        rows.push({ label: `Core ${i}`, comp, kern, bubb, total });
+      }
+
+      const efficiency = Math.min(100, Math.round((idealTime / methodTotal) * 100));
+      const bubbleRatio = Math.round((sumBubb / (sumComp + sumKern + sumBubb)) * 100);
+      return { ...m, rows, methodTotal: Math.round(methodTotal), sumKern, sumBubb, efficiency, bubbleRatio };
+    });
+
+    updateKpis(evaluated[0], evaluated[evaluated.length - 1]);
+    drawCards(evaluated, idealTime, globalMaxTime);
+  }
+
+  function updateKpis(base, nextGen) {
+    const timeCut = Math.max(0, Math.round((1 - nextGen.methodTotal / base.methodTotal) * 1000) / 10);
+    const speedup = (base.methodTotal / Math.max(1, nextGen.methodTotal)).toFixed(2);
+    const bubbleCut = Math.max(0, Math.round((1 - nextGen.sumBubb / Math.max(1, base.sumBubb)) * 1000) / 10);
+    const kernCut = Math.max(0, Math.round((1 - nextGen.sumKern / Math.max(1, base.sumKern)) * 1000) / 10);
+
+    document.getElementById('kpiTimeCut').textContent = `-${timeCut}%`;
+    document.getElementById('kpiTimeSub').textContent = `${base.methodTotal.toLocaleString()} μs → ${nextGen.methodTotal.toLocaleString()} μs（${speedup}x 高速化）`;
+    document.getElementById('kpiBubbleCut').textContent = `-${bubbleCut}%`;
+    document.getElementById('kpiKernCut').textContent = `-${kernCut}%`;
+    document.getElementById('kpiEff').textContent = `${nextGen.efficiency}%`;
+    document.getElementById('kpiEffSub').textContent = `従来標準の実行効率: ${base.efficiency}%`;
+  }
+
+  function drawCards(evaluated, idealTime, globalMaxTime) {
+    const container = document.getElementById('cardsContainer');
+    container.innerHTML = '';
+
+    evaluated.forEach(item => {
+      const idealPct = Math.min(96, (idealTime / globalMaxTime) * 100);
+      const card = document.createElement('div');
+      card.className = `sim-card ${item.styleClass || ''}`;
+
+      const rowsHtml = item.rows.map(r => {
+        const cPct = (r.comp / globalMaxTime) * 100;
+        const kPct = (r.kern / globalMaxTime) * 100;
+        const bPct = (r.bubb / globalMaxTime) * 100;
+
+        const chunks = [
+          `<div class="seg seg-compute" style="width:${cPct * 0.45}%" title="Compute: ${Math.round(r.comp)}μs"></div>`,
+          `<div class="seg seg-kernel" style="width:${kPct * 0.5}%" title="Kernel: ${Math.round(r.kern)}μs"></div>`,
+          `<div class="seg seg-bubble" style="width:${bPct * 0.5}%" title="Wait/Bubble: ${Math.round(r.bubb)}μs"></div>`,
+          `<div class="seg seg-compute" style="width:${cPct * 0.55}%" title="Compute: ${Math.round(r.comp)}μs"></div>`,
+          `<div class="seg seg-kernel" style="width:${kPct * 0.5}%" title="Kernel: ${Math.round(r.kern)}μs"></div>`,
+          `<div class="seg seg-bubble" style="width:${bPct * 0.5}%" title="Wait/Bubble: ${Math.round(r.bubb)}μs"></div>`
+        ].join('');
+
+        return `
+          <div class="worker-row">
+            <div class="worker-label">${r.label}</div>
+            <div class="track">${chunks}</div>
+          </div>`;
+      }).join('');
+
+      card.innerHTML = `
+        <div class="card-top">
+          <div>
+            <span class="card-title">${item.name}</span>
+            <span class="card-badge ${item.isNextGen ? 'new' : ''}">${item.badge}</span>
+          </div>
+          <div class="card-metrics">
+            <span>完了時間: <span class="metric-val">${item.methodTotal.toLocaleString()} μs</span></span>
+            <span>実効効率: <span class="metric-val ${item.efficiency >= 70 ? 'metric-good' : 'metric-warn'}">${item.efficiency}%</span></span>
+            <span>バブル率: <span class="metric-val">${item.bubbleRatio}%</span></span>
+          </div>
+        </div>
+        ${item.desc ? `<div class="card-desc">${item.desc}</div>` : ''}
+        <div class="timeline-wrapper">
+          <div class="ideal-line" style="left: calc(68px + (100% - 76px) * ${idealPct / 100});">
+            <span class="ideal-tag">理論最短 ${idealTime}μs</span>
+          </div>
+          ${rowsHtml}
+        </div>`;
+      container.appendChild(card);
+    });
+  }
+
+  // 実測 eBPF データ ＋ 仮想導入シミュレーション (What-If)
+  function loadSampleEbpf() {
+    const sample = state.domain === 'io' ? {
+      ideal_baseline_us: 420,
+      baseline_trace: {
+        name: "【実測トレース】現行サーバー (epoll + 従来 read/recv 収集)",
+        badge: "実測データ（コピー＆I/O待ちボトルネック発生中）",
+        workers: [
+          { label: "TID 4102", comp: 220, kern: 360, bubb: 780 },
+          { label: "TID 4103", comp: 210, kern: 340, bubb: 820 },
+          { label: "TID 4104", comp: 230, kern: 390, bubb: 750 },
+          { label: "TID 4105", comp: 215, kern: 350, bubb: 890 }
+        ]
+      },
+      what_if_nextgen: {
+        name: "【仮想導入予測】同一負荷に io_uring Zero-Copy Rx + DMA-BUF を適用",
+        badge: "What-If 予測（コピー88%削減・パイプライン並列化）",
+        kernel_reduction_ratio: 0.88,
+        bubble_reduction_ratio: 0.78,
+        compute_zerocopy_gain: 0.15
+      }
+    } : {
+      ideal_baseline_us: 480,
+      baseline_trace: {
+        name: "【実測トレース】現行本番 Pod (標準 EEVDF + cgroup Quota制限)",
+        badge: "実測データ（クリティカルパス遅延・ロングテール発生中）",
+        workers: [
+          { label: "CPU 0", comp: 510, kern: 240, bubb: 610 },
+          { label: "CPU 1", comp: 495, kern: 220, bubb: 580 },
+          { label: "CPU 2", comp: 520, kern: 260, bubb: 650 },
+          { label: "CPU 3", comp: 540, kern: 290, bubb: 840 }
+        ]
+      },
+      what_if_nextgen: {
+        name: "【仮想導入予測】同一負荷に sched_ext (scx_lavd + scx_layered) を適用",
+        badge: "What-If 予測（依存連鎖優先・NUMAローカル固定）",
+        kernel_reduction_ratio: 0.82,
+        bubble_reduction_ratio: 0.85,
+        compute_zerocopy_gain: 0.08
+      }
+    };
+    document.getElementById('ebpfJsonInput').value = JSON.stringify(sample, null, 2);
+  }
+
+  function renderFromEbpf() {
+    try {
+      const data = JSON.parse(document.getElementById('ebpfJsonInput').value);
+      const idealTime = data.ideal_baseline_us || 450;
+      const baseRaw = data.baseline_trace;
+      const wf = data.what_if_nextgen;
+
+      // What-If 予測プロファイルの自動合成
+      const predictedRaw = {
+        name: wf.name || "【仮想導入予測】Next-Gen アルゴリズム適用後",
+        badge: wf.badge || "What-If 予測",
+        desc: "上記の実測トレースに対して、最先端アルゴリズムの削減係数を適用した導入効果シミュレーションです。",
+        styleClass: "nextgen",
+        isNextGen: true,
+        workers: baseRaw.workers.map(w => ({
+          label: w.label,
+          comp: Math.round(w.comp * (1 - (wf.compute_zerocopy_gain || 0.1))),
+          kern: Math.round(w.kern * (1 - (wf.kernel_reduction_ratio || 0.85))),
+          bubb: Math.round(w.bubb * (1 - (wf.bubble_reduction_ratio || 0.80)))
+        }))
+      };
+
+      const profiles = [
+        { ...baseRaw, desc: "本番・検証環境から eBPF で採取した現状のボトルネック実測値。", styleClass: "" },
+        predictedRaw
+      ];
+
+      let globalMaxTime = idealTime;
+      const evaluated = profiles.map(p => {
+        let methodTotal = 0, sumComp = 0, sumKern = 0, sumBubb = 0;
+        const rows = p.workers.map(w => {
+          const total = w.comp + w.kern + w.bubb;
+          if (total > methodTotal) methodTotal = total;
+          if (total > globalMaxTime) globalMaxTime = total;
+          sumComp += w.comp; sumKern += w.kern; sumBubb += w.bubb;
+          return { ...w, total };
+        });
+        const efficiency = Math.min(100, Math.round((idealTime / methodTotal) * 100));
+        const bubbleRatio = Math.round((sumBubb / (sumComp + sumKern + sumBubb)) * 100);
+        return { ...p, rows, methodTotal, sumKern, sumBubb, efficiency, bubbleRatio };
+      });
+
+      updateKpis(evaluated[0], evaluated[1]);
+      drawCards(evaluated, idealTime, globalMaxTime);
+    } catch (e) {
+      alert("JSONの形式が正しくありません: " + e.message);
+    }
+  }
+
+  renderPresetPills();
+  renderAll();
+</script>
+</body>
+</html>

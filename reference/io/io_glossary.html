@@ -1,0 +1,706 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Notate-lab I/O — 用語解説 / Glossary</title>
+  <style>
+    :root {
+      --bg-base: #0b0e14;
+      --bg-panel: #131822;
+      --bg-card: #1a2130;
+      --border: #2a3447;
+      --text-main: #e6edf3;
+      --text-muted: #8b949e;
+      --accent: #38bdf8;
+      --accent-glow: rgba(56, 189, 248, 0.2);
+      --c-compute: #3b82f6;
+      --c-kernel: #f59e0b;
+      --c-bubble: #334155;
+      --c-ideal: #10b981;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans", "Noto Sans JP", sans-serif;
+      background-color: var(--bg-base);
+      color: var(--text-main);
+      line-height: 1.6;
+      padding: 20px;
+    }
+    .container { max-width: 1400px; margin: 0 auto; }
+
+    header {
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap;
+      gap: 16px; padding-bottom: 18px; border-bottom: 1px solid var(--border); margin-bottom: 20px;
+    }
+    .brand { display: flex; align-items: center; gap: 14px; }
+    .brand-logo {
+      width: 58px; height: 58px; border-radius: 10px; background: #ffffff;
+      padding: 3px; object-fit: contain; border: 1px solid var(--border);
+    }
+    .brand-title h1 { font-size: 1.4rem; font-weight: 700; letter-spacing: 0.03em; }
+    .brand-title p { font-size: 0.75rem; color: var(--accent); letter-spacing: 0.12em; font-weight: 600; }
+    .link-btn {
+      text-decoration: none; background: var(--bg-panel); color: var(--accent);
+      border: 1px solid var(--border); border-radius: 8px; padding: 9px 16px;
+      font-size: 0.85rem; font-weight: 600;
+    }
+    .link-btn:hover { border-color: var(--accent); }
+
+    .toolbar {
+      display: flex; flex-wrap: wrap; gap: 16px; align-items: center;
+      background: var(--bg-panel); border: 1px solid var(--border);
+      border-radius: 10px; padding: 14px 18px; margin-bottom: 20px;
+    }
+    .control-group { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .control-label { font-size: 0.8rem; color: var(--text-muted); font-weight: 600; }
+    .pill-group {
+      display: flex; gap: 4px; background: var(--bg-base); padding: 3px;
+      border-radius: 6px; border: 1px solid var(--border); flex-wrap: wrap;
+    }
+    .pill-btn {
+      background: transparent; border: none; color: var(--text-muted);
+      padding: 5px 10px; border-radius: 4px; font-size: 0.8rem; cursor: pointer; font-weight: 500;
+    }
+    .pill-btn.active { background: var(--bg-card); color: var(--text-main); border: 1px solid var(--accent); }
+    .search {
+      margin-left: auto; min-width: 220px; flex: 0 1 320px;
+      background: var(--bg-base); color: var(--text-main); border: 1px solid var(--border);
+      border-radius: 6px; padding: 7px 12px; font-size: 0.85rem; font-family: inherit;
+    }
+    .search:focus { outline: none; border-color: var(--accent); }
+
+    .main-grid { display: grid; grid-template-columns: 300px 1fr; gap: 20px; align-items: start; }
+    @media (max-width: 1024px) { .main-grid { grid-template-columns: 1fr; } .toc-panel { position: static !important; } }
+
+    .panel { background: var(--bg-panel); border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
+    .toc-panel { position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow-y: auto; }
+    .panel h3, .section-title {
+      font-size: 0.82rem; color: var(--accent); text-transform: uppercase; letter-spacing: 0.05em;
+      border-bottom: 1px solid var(--border); padding-bottom: 6px; margin-bottom: 12px;
+    }
+    .toc a {
+      display: flex; justify-content: space-between; gap: 8px; text-decoration: none;
+      color: var(--text-main); font-size: 0.85rem; padding: 6px 8px; border-radius: 6px;
+    }
+    .toc a:hover { background: var(--bg-card); }
+    .toc a .n { font-family: monospace; color: var(--text-muted); font-size: 0.75rem; }
+    .toc .sub { color: var(--text-muted); font-size: 0.72rem; display: block; }
+
+    .viz-area { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+    .desc { font-size: 0.85rem; color: var(--text-muted); margin-bottom: 8px; }
+    .desc.en { opacity: 0.85; }
+
+    .legend-bar {
+      display: flex; flex-wrap: wrap; gap: 16px; align-items: center;
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: 8px; padding: 10px 14px; font-size: 0.8rem; margin: 10px 0;
+    }
+    .legend-item { display: flex; align-items: center; gap: 6px; }
+    .swatch { width: 14px; height: 14px; border-radius: 3px; display: inline-block; }
+    .swatch.compute { background: var(--c-compute); }
+    .swatch.kernel { background: var(--c-kernel); }
+    .swatch.bubble { background: var(--c-bubble); border: 1px dashed #64748b; }
+    .swatch.ideal { width: 3px; height: 16px; background: var(--c-ideal); }
+
+    /* sample timeline */
+    .timeline-wrapper {
+      position: relative; background: var(--bg-base); border: 1px solid var(--border);
+      border-radius: 6px; padding: 10px 8px; overflow: hidden; margin-top: 8px;
+    }
+    .worker-row { display: flex; align-items: center; height: 16px; margin-bottom: 4px; }
+    .worker-row:last-child { margin-bottom: 0; }
+    .worker-label { width: 66px; font-size: 0.7rem; font-family: monospace; color: var(--text-muted); flex-shrink: 0; }
+    .track { flex: 1; height: 12px; background: rgba(255,255,255,0.02); border-radius: 2px; display: flex; overflow: hidden; }
+    .seg { height: 100%; }
+    .seg-compute { background: var(--c-compute); }
+    .seg-kernel { background: var(--c-kernel); }
+    .seg-bubble { background: repeating-linear-gradient(45deg, #1e293b, #1e293b 4px, #334155 4px, #334155 8px); }
+    .ideal-line { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--c-ideal); z-index: 5; }
+    .ideal-tag {
+      position: absolute; top: 2px; transform: translateX(4px); font-size: 0.65rem; color: var(--c-ideal);
+      font-family: monospace; font-weight: 700; white-space: nowrap; background: rgba(11,14,20,0.85);
+      padding: 0 4px; border-radius: 3px;
+    }
+
+    /* latency scale */
+    .lat-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; margin-top: 6px; }
+    .lat-table td { padding: 5px 6px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+    .lat-table tr:last-child td { border-bottom: none; }
+    .lat-name { white-space: nowrap; width: 1%; }
+    .lat-name small { display: block; color: var(--text-muted); font-size: 0.7rem; }
+    .lat-bar-cell { min-width: 120px; }
+    .lat-bar { height: 10px; border-radius: 3px; background: linear-gradient(90deg, var(--c-compute), var(--accent)); }
+    .lat-bar.slow { background: linear-gradient(90deg, var(--c-kernel), #ef4444); }
+    .lat-val { font-family: monospace; white-space: nowrap; text-align: right; color: var(--accent); font-weight: 700; width: 1%; }
+    .lat-human { font-family: monospace; white-space: nowrap; text-align: right; color: var(--text-muted); width: 1%; }
+    @media (max-width: 640px) { .lat-human-col { display: none; } }
+
+    /* chapters & cards */
+    .chapter { scroll-margin-top: 16px; }
+    .chapter-head { margin-bottom: 12px; }
+    .chapter-head h2 { font-size: 1.15rem; font-weight: 700; }
+    .chapter-head h2 .en { color: var(--accent); font-size: 0.85rem; font-weight: 600; margin-left: 10px; letter-spacing: 0.04em; }
+    .chapter-head p { font-size: 0.82rem; color: var(--text-muted); }
+    .term-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 14px; }
+    @media (max-width: 480px) { .term-grid { grid-template-columns: 1fr; } }
+
+    .term-card {
+      background: var(--bg-panel); border: 1px solid var(--border); border-radius: 10px;
+      padding: 14px 16px; scroll-margin-top: 20px; transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    .term-card.flash { border-color: var(--accent); box-shadow: 0 0 15px var(--accent-glow); }
+    .term-top { margin-bottom: 8px; }
+    .term-name { font-size: 0.98rem; font-weight: 700; }
+    .term-en { font-size: 0.75rem; color: var(--accent); font-weight: 600; letter-spacing: 0.03em; }
+    .term-text { font-size: 0.85rem; }
+    .term-text.en { color: var(--text-muted); margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--border); }
+    .term-meta { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; align-items: center; }
+    .badge {
+      font-size: 0.72rem; padding: 2px 8px; border-radius: 4px; background: var(--bg-card);
+      color: var(--text-muted); border: 1px solid var(--border);
+    }
+    .badge.seen { color: var(--c-ideal); border-color: rgba(16,185,129,0.4); }
+    a.badge.rel { text-decoration: none; color: var(--accent); cursor: pointer; }
+    a.badge.rel:hover { border-color: var(--accent); }
+    .empty { color: var(--text-muted); font-size: 0.9rem; padding: 20px 0; text-align: center; }
+    footer { margin-top: 24px; font-size: 0.75rem; color: var(--text-muted); text-align: center; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div class="brand">
+      <img src="data:image/png;base64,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" alt="Tanukitiger Logo" class="brand-logo" />
+      <div class="brand-title">
+        <h1>Notate-lab I/O</h1>
+        <p>GLOSSARY — CPU BASICS TO IO_URING</p>
+      </div>
+    </div>
+    <a class="link-btn" href="../../simulators/cpu/observability/cpu_io_observability-v2.html" target="_blank" rel="noopener" id="linkViz">可視化ページを開く ↗</a>
+  </header>
+
+  <div class="toolbar">
+    <div class="control-group">
+      <span class="control-label" id="lblLang">言語 / Language:</span>
+      <div class="pill-group" id="langPills">
+        <button class="pill-btn" data-lang="ja">日本語</button>
+        <button class="pill-btn" data-lang="en">English</button>
+        <button class="pill-btn active" data-lang="both">日本語 + English</button>
+      </div>
+    </div>
+    <div class="control-group">
+      <span class="control-label" id="lblCat">分類 / Category:</span>
+      <div class="pill-group" id="catPills"></div>
+    </div>
+    <input type="search" class="search" id="searchBox" />
+  </div>
+
+  <div class="main-grid">
+    <aside class="panel toc-panel">
+      <h3 id="tocTitle">目次 / Contents</h3>
+      <nav class="toc" id="toc"></nav>
+    </aside>
+
+    <main class="viz-area">
+      <div class="panel" id="guidePanel"></div>
+      <div class="panel" id="latencyPanel"></div>
+      <div id="chapters"></div>
+      <footer id="footer"></footer>
+    </main>
+  </div>
+</div>
+
+<script>
+/* ============ DATA ============ */
+
+const CHAPTERS = [
+  { id: 'cpu', ja: 'CPUの基本構造', en: 'CPU Basics',
+    dj: 'まず、計算を行う部品の中身と、メモリとの関係を見ます。', de: 'First, what is inside the part that computes, and how it relates to memory.' },
+  { id: 'os', ja: 'OSとカーネル', en: 'OS and Kernel',
+    dj: 'アプリとハードウェアの間に入り、資源を管理する層です。', de: 'The layer between applications and hardware that manages resources.' },
+  { id: 'storage', ja: 'ストレージとI/O', en: 'Storage and I/O',
+    dj: 'CPUの外側にあるデバイスとのやり取りと、その速さを表す言葉です。', de: 'Talking to devices outside the CPU, and the words for how fast it is.' },
+  { id: 'methods', ja: 'I/O方式の比較', en: 'I/O Methods',
+    dj: '可視化ページで比べている4つの方式と、その最適化技術です。', de: 'The four methods compared on the visualization page, and their optimizations.' },
+  { id: 'obs', ja: '観測と画面の読み方', en: 'Observability and Reading the Screen',
+    dj: '計測の道具と、タイムラインに出てくる言葉です。', de: 'Measurement tools and the words used in the timeline.' }
+];
+
+/* c: chapter id / sj,se: where it appears on the screen / rel: related ids */
+const TERMS = [
+  /* ---- CPU ---- */
+  { id: 'cpu', c: 'cpu', ja: 'CPU（中央演算処理装置）', en: 'CPU (Central Processing Unit)',
+    jt: '命令を読み取って実行する部品です。プログラムの計算と制御を担います。',
+    et: 'The component that fetches and executes instructions. It performs the computation and control of programs.',
+    rel: ['core', 'instruction'] },
+  { id: 'core', c: 'cpu', ja: 'コア', en: 'Core',
+    jt: '1つのCPUの中にある、独立して命令を実行できる単位です。4コアなら、4つの処理を同時に進められます。',
+    et: 'An independent unit inside a CPU that can execute instructions. With 4 cores, four tasks can run at the same time.',
+    sj: '並列ワーカー（2/4/8/16 Core）', se: 'Parallel workers (2/4/8/16 Core)', rel: ['smt', 'worker'] },
+  { id: 'smt', c: 'cpu', ja: 'ハードウェアスレッド（SMT）', en: 'Hardware thread (SMT)',
+    jt: '1つのコアを、複数の論理CPUに見せる仕組みです。一方が待っている間に、もう一方を進めます。Intelでは Hyper-Threading と呼びます。',
+    et: 'A mechanism that presents one core as several logical CPUs. While one waits, the other makes progress. Intel calls it Hyper-Threading.',
+    rel: ['core', 'thread'] },
+  { id: 'clock', c: 'cpu', ja: 'クロック周波数', en: 'Clock frequency',
+    jt: 'CPUが1秒間に刻む基本の拍の回数です。3GHzなら1秒に30億拍で、1拍は約0.33ナノ秒です。',
+    et: 'How many basic ticks the CPU makes per second. At 3 GHz that is 3 billion ticks per second, about 0.33 ns each.',
+    rel: ['ns-us'] },
+  { id: 'instruction', c: 'cpu', ja: '命令', en: 'Instruction',
+    jt: 'CPUが実行する最小の指示です。足し算、メモリの読み出し、分岐などがあります。',
+    et: 'The smallest unit of work a CPU executes. Examples are addition, a memory read, and a branch.',
+    rel: ['cpu', 'cpu-pipeline'] },
+  { id: 'register', c: 'cpu', ja: 'レジスタ', en: 'Register',
+    jt: 'コアの内部にある、最も速くて小さい記憶領域です。計算中の値を一時的に置きます。',
+    et: 'The fastest and smallest storage, located inside the core. It holds values during computation.',
+    rel: ['cpu-cache'] },
+  { id: 'cpu-cache', c: 'cpu', ja: 'CPUキャッシュ（L1/L2/L3）', en: 'CPU cache (L1/L2/L3)',
+    jt: 'コアの近くにある、高速で小容量のメモリです。メインメモリへのアクセスを減らします。L1が最速で最小です。L3は複数のコアで共有します。',
+    et: 'Small, fast memory placed close to the cores. It reduces trips to main memory. L1 is the fastest and smallest. L3 is shared by several cores.',
+    rel: ['dram', 'mem-hier', 'page-cache'] },
+  { id: 'dram', c: 'cpu', ja: 'メインメモリ（DRAM）', en: 'Main memory (DRAM)',
+    jt: 'プログラムとデータを置く主記憶です。キャッシュより遅く（約100ナノ秒）、容量は大きいです（GB〜TB）。電源を切ると内容は消えます。',
+    et: 'The main storage that holds programs and data. It is slower than cache (about 100 ns) but much larger (GB to TB). Contents are lost when power is off.',
+    rel: ['cpu-cache', 'mem-hier'] },
+  { id: 'mem-hier', c: 'cpu', ja: 'メモリ階層', en: 'Memory hierarchy',
+    jt: 'レジスタ → L1 → L2 → L3 → DRAM → SSD → HDD の順に、遅く、大きく、安くなる構造です。近い層で済ませるほど速くなります。',
+    et: 'The structure Register → L1 → L2 → L3 → DRAM → SSD → HDD, getting slower, larger, and cheaper. The closer the layer that serves a request, the faster it is.',
+    sj: 'セクション ②「カーネル・メモリ階層」', se: 'Section ② "Kernel / memory hierarchy"', rel: ['cpu-cache', 'dram', 'page-cache'] },
+  { id: 'cpu-pipeline', c: 'cpu', ja: '命令パイプライン', en: 'Instruction pipeline',
+    jt: '1つの命令を複数の段階に分け、流れ作業で重ねて実行する仕組みです。工場のライン生産に似ています。',
+    et: 'A mechanism that splits an instruction into stages and overlaps them like an assembly line.',
+    rel: ['instruction', 'stall'] },
+  { id: 'stall', c: 'cpu', ja: 'ストール（待ち）', en: 'Stall',
+    jt: 'データ待ちなどで、CPUが計算を進められない状態です。メモリやストレージが遅いほど増えます。可視化ページのバブルは、この考え方の大きな版です。',
+    et: 'A state where the CPU cannot make progress, for example while waiting for data. The slower memory or storage is, the more stalls occur. The bubble on the visualization page is a large-scale version of this idea.',
+    rel: ['bubble', 'off-cpu'] },
+  { id: 'privilege', c: 'cpu', ja: '特権レベル（ユーザーモード / カーネルモード）', en: 'Privilege level (user mode / kernel mode)',
+    jt: 'CPUには、権限の低いモードと高いモードがあります。通常のプログラムは低い側で動きます。ハードウェアの操作は、OS（カーネル）だけが高い側で行います。',
+    et: 'A CPU has a low-privilege mode and a high-privilege mode. Normal programs run in the low one. Only the OS (kernel) operates hardware in the high one.',
+    rel: ['user-space', 'kernel-space', 'syscall'] },
+  { id: 'interrupt', c: 'cpu', ja: '割り込み', en: 'Interrupt',
+    jt: 'デバイスなどがCPUに、「処理が終わった」と知らせる信号です。CPUは今の作業を中断し、カーネルの処理を実行します。',
+    et: 'A signal from a device telling the CPU that something has finished. The CPU pauses its current work and runs kernel code.',
+    sj: 'カーネル・Syscall・割り込み待ち（オレンジ）', se: 'Kernel / Syscall / interrupt (orange)', rel: ['kernel-time', 'context-switch'] },
+
+  /* ---- OS ---- */
+  { id: 'kernel', c: 'os', ja: 'カーネル（Linux Kernel）', en: 'Kernel (Linux Kernel)',
+    jt: 'OSの中核です。プログラムに代わって、ディスクやネットワークなどのハードウェアを管理します。',
+    et: 'The core of the OS. It manages hardware such as disks and networks on behalf of programs.',
+    sj: 'ページ題名「Linux Kernel & io_uring Observability」', se: 'Page title "Linux Kernel & io_uring Observability"', rel: ['user-space', 'kernel-space', 'syscall'] },
+  { id: 'process', c: 'os', ja: 'プロセス（PID）', en: 'Process (PID)',
+    jt: '実行中のプログラムです。固有の番号 PID を持ちます。',
+    et: 'A running program. It has a unique number called a PID.',
+    sj: 'eBPF JSON の badge（例: PID 4102）', se: 'eBPF JSON badge (e.g. PID 4102)', rel: ['thread'] },
+  { id: 'thread', c: 'os', ja: 'スレッド（TID）', en: 'Thread (TID)',
+    jt: 'プロセスの中の実行の流れです。同じプロセス内のスレッドは、メモリを共有します。Linuxでは各スレッドに TID が付きます。',
+    et: 'A flow of execution inside a process. Threads in one process share memory. In Linux each thread has a TID.',
+    sj: 'eBPF JSON のワーカー名（例: TID 4102）', se: 'Worker label in eBPF JSON (e.g. TID 4102)', rel: ['process', 'worker', 'smt'] },
+  { id: 'worker', c: 'os', ja: 'ワーカー', en: 'Worker',
+    jt: 'この画面では、I/O処理を担当するスレッド（または1コア）のことです。タイムラインの1行が、ワーカー1つに当たります。',
+    et: 'On this screen, a thread (or one core) that handles I/O work. One row of the timeline is one worker.',
+    sj: '並列ワーカー / タイムラインの各行', se: 'Parallel workers / each timeline row', rel: ['thread', 'core', 'skew'] },
+  { id: 'user-space', c: 'os', ja: 'ユーザー空間', en: 'User space',
+    jt: '通常のアプリが動く領域です。ハードウェアに直接は触れません。',
+    et: 'The area where ordinary applications run. They cannot touch hardware directly.',
+    sj: '青い区間（Compute）', se: 'Blue segment (Compute)', rel: ['kernel-space', 'compute', 'privilege'] },
+  { id: 'kernel-space', c: 'os', ja: 'カーネル空間', en: 'Kernel space',
+    jt: 'カーネルが動く、特権のある領域です。アプリは、システムコールを通してのみ入れます。',
+    et: 'The privileged area where the kernel runs. Applications enter it only through system calls.',
+    rel: ['user-space', 'syscall', 'privilege'] },
+  { id: 'syscall', c: 'os', ja: 'システムコール（Syscall）', en: 'System call (syscall)',
+    jt: 'アプリがカーネルに仕事を頼む、正式な入口です。read()、write()、open() などがあります。呼ぶたびに、モードの切り替え費用がかかります。',
+    et: 'The official entry point for an application to ask the kernel for work, such as read(), write(), and open(). Each call costs a mode switch.',
+    sj: 'スライダー「Syscall / コンテキストスイッチ負荷」', se: 'Slider "Syscall / context switch cost"', rel: ['context-switch', 'batch', 'kernel-time'] },
+  { id: 'context-switch', c: 'os', ja: 'コンテキストスイッチ', en: 'Context switch',
+    jt: 'CPUが実行するスレッドを入れ替える処理です。今の状態を保存し、別のスレッドの状態を復元します。数μsかかり、CPUキャッシュの中身も入れ替わりやすくなります。',
+    et: 'The act of the CPU switching which thread it runs. It saves the current state and restores another. It takes a few microseconds and tends to churn the CPU caches.',
+    sj: 'スライダー「Syscall / コンテキストスイッチ負荷」', se: 'Slider "Syscall / context switch cost"', rel: ['scheduler', 'syscall', 'epoll'] },
+  { id: 'scheduler', c: 'os', ja: 'スケジューラ', en: 'Scheduler',
+    jt: 'どのスレッドを、どのコアで、いつ動かすかを決めるカーネルの機能です。',
+    et: 'The kernel component that decides which thread runs on which core, and when.',
+    rel: ['context-switch', 'blocking'] },
+  { id: 'blocking', c: 'os', ja: 'ブロッキング（待機）', en: 'Blocking',
+    jt: '処理が完了するまで、スレッドが止まって待つことです。待っている間、CPUは別のスレッドに割り当てられます。',
+    et: 'The thread stops and waits until an operation completes. While it waits, the CPU can be given to another thread.',
+    rel: ['sync-io', 'off-cpu', 'async'] },
+  { id: 'off-cpu', c: 'os', ja: 'オフCPU時間', en: 'Off-CPU time',
+    jt: 'スレッドがCPUを離れて、待っている時間です。このツールでは、タイムラインのバブル（斜線）に対応させています。',
+    et: 'The time a thread spends off the CPU, waiting. In this tool it corresponds to the bubble (hatched segment) on the timeline.',
+    sj: '斜線の区間（バブル）', se: 'Hatched segment (bubble)', rel: ['bubble', 'blocking', 'stall'] },
+  { id: 'fs', c: 'os', ja: 'ファイルシステム（ext4）', en: 'File system (ext4)',
+    jt: 'ディスク上のデータを、ファイルとフォルダとして扱えるようにする仕組みです。ext4 は Linux で広く使われています。',
+    et: 'The layer that presents data on a disk as files and folders. ext4 is widely used on Linux.',
+    sj: 'eBPF サンプルの badge「ext4 DirectIO」', se: 'eBPF sample badge "ext4 DirectIO"', rel: ['page-cache', 'direct-io'] },
+  { id: 'page-cache', c: 'os', ja: 'ページキャッシュ', en: 'Page cache',
+    jt: 'カーネルが、ファイルの内容をメモリに保持しておく領域です。ヒット率が高いほど、ストレージを待つ回数が減ります。',
+    et: 'Memory where the kernel keeps file contents. The higher the hit rate, the less often storage must be waited on.',
+    sj: 'スライダー「ページキャッシュヒット率」', se: 'Slider "Page cache hit rate"', rel: ['direct-io', 'mem-hier', 'fs'] },
+  { id: 'direct-io', c: 'os', ja: 'DirectIO（O_DIRECT）', en: 'Direct I/O (O_DIRECT)',
+    jt: 'ページキャッシュを通さず、アプリのバッファとデバイスの間で直接やり取りする方式です。DBが自前でキャッシュを管理するときに使われます。',
+    et: 'A mode that bypasses the page cache and moves data directly between the application buffer and the device. Databases use it when they manage their own cache.',
+    sj: 'eBPF サンプルの badge「ext4 DirectIO」', se: 'eBPF sample badge "ext4 DirectIO"', rel: ['page-cache', 'fs'] },
+
+  /* ---- Storage ---- */
+  { id: 'io', c: 'storage', ja: 'I/O（入出力）', en: 'I/O (input/output)',
+    jt: 'CPUの外側にある、ストレージやネットワークとデータをやり取りすることです。CPUの速度と比べて、桁違いに遅いです。',
+    et: 'Exchanging data with things outside the CPU, such as storage and networks. It is orders of magnitude slower than the CPU.',
+    rel: ['latency', 'nvme'] },
+  { id: 'nvme', c: 'storage', ja: 'NVMe SSD', en: 'NVMe SSD',
+    jt: 'PCIeで接続する高速なSSDです。多数のキューで、並列に処理できます。応答遅延は、数十〜百μs程度が目安です。',
+    et: 'A fast SSD attached over PCIe. It processes requests in parallel through many queues. Response latency is roughly tens to a hundred microseconds.',
+    sj: 'スライダー「NVMe ストレージ応答遅延」', se: 'Slider "NVMe storage response latency"', rel: ['queue-depth', 'latency', 'iops'] },
+  { id: 'latency', c: 'storage', ja: 'レイテンシ（遅延）', en: 'Latency',
+    jt: '1回の要求を出してから、応答が返るまでの時間です。',
+    et: 'The time from issuing one request to receiving its response.',
+    rel: ['throughput', 'tail'] },
+  { id: 'throughput', c: 'storage', ja: 'スループット', en: 'Throughput',
+    jt: '単位時間あたりに処理できるデータ量です。MB/s や GB/s で表します。',
+    et: 'The amount of data processed per unit time, expressed in MB/s or GB/s.',
+    rel: ['latency', 'iops', 'block-size'] },
+  { id: 'iops', c: 'storage', ja: 'IOPS', en: 'IOPS',
+    jt: '1秒あたりに処理できるI/Oの回数です。小さなデータを大量に扱う処理の指標になります。',
+    et: 'The number of I/O operations that can be processed per second. It is the key metric for workloads with many small requests.',
+    rel: ['throughput', 'block-size'] },
+  { id: 'block-size', c: 'storage', ja: 'I/Oブロックサイズ', en: 'I/O block size',
+    jt: '1回のI/Oで読み書きするデータ量です。小さいと回数が増えます。大きいと、1回の処理にかかるCPU時間が増えます。',
+    et: 'The amount of data read or written in one I/O. Small sizes mean more operations. Large sizes mean more CPU time per operation.',
+    sj: 'スライダー「I/O ブロックサイズ」', se: 'Slider "I/O block size"', rel: ['iops', 'throughput'] },
+  { id: 'queue-depth', c: 'storage', ja: 'キュー深度（Queue Depth）', en: 'Queue depth',
+    jt: 'デバイスに同時に投げておける、未完了のI/Oの数です。深いほど並列に処理され、待ち時間が重なって隠れます。この画面のシミュレーションでは、NVMeの並列限界を64と置いています。',
+    et: 'The number of outstanding I/Os that can be in flight at once. The deeper it is, the more run in parallel and the more waiting overlaps. This simulation assumes an NVMe parallel limit of 64.',
+    sj: 'スライダー「キュー深度」', se: 'Slider "Queue depth"', rel: ['pipelining', 'nvme', 'sync-io'] },
+  { id: 'seq-rand', c: 'storage', ja: '順次アクセスとランダムアクセス', en: 'Sequential vs random access',
+    jt: '連続した場所を読むのが順次アクセスです。離れた場所を読むのがランダムアクセスです。一般に、順次の方が速く、効率が良くなります。',
+    et: 'Reading adjacent locations is sequential access. Reading scattered locations is random access. Sequential is generally faster and more efficient.',
+    sj: 'ワークロード特性（Web: ランダム / AI: 順次）', se: 'Workload presets (Web: random / AI: sequential)', rel: ['workload', 'block-size'] },
+  { id: 'fsync', c: 'storage', ja: 'fsync', en: 'fsync',
+    jt: '書き込んだデータを、確実にストレージへ書き切るよう求めるシステムコールです。完了まで待つため遅く、DBのトランザクションで多用されます。',
+    et: 'A system call that forces written data to be durably stored. It waits for completion, so it is slow, and databases use it heavily for transactions.',
+    sj: 'ワークロード「DBトランザクション（fsync・ロングテール）」', se: 'Workload "DB transactions (fsync / long tail)"', rel: ['tail', 'workload'] },
+  { id: 'tail', c: 'storage', ja: 'ロングテール（テールレイテンシ）', en: 'Long tail (tail latency)',
+    jt: '平均より極端に遅い、ごく一部の応答です。p99 は、遅い方から1%の境目を指します。1つの遅い要求が、全体の完了を引き延ばします。',
+    et: 'The few responses that are far slower than average. p99 marks the point where the slowest 1% begins. One slow request can stretch the whole completion time.',
+    sj: 'スライダー「レイテンシばらつき（ロングテール度）」', se: 'Slider "Latency variance (long-tail)"', rel: ['skew', 'fsync', 'latency'] },
+  { id: 'workload', c: 'storage', ja: 'ワークロード', en: 'Workload',
+    jt: 'システムにかかる処理の種類と量です。画面では、Webログ（小さなランダムI/O）、AIデータローダー（大容量の順次I/O）、DBトランザクション（fsyncとロングテール）を用意しています。',
+    et: 'The kind and amount of work placed on a system. The screen offers Web logs (small random I/O), an AI data loader (large sequential I/O), and DB transactions (fsync and long tail).',
+    sj: 'ツールバー「ワークロード特性」', se: 'Toolbar "Workload characteristics"', rel: ['seq-rand', 'fsync', 'tail'] },
+
+  /* ---- Methods ---- */
+  { id: 'async', c: 'methods', ja: '非同期', en: 'Asynchronous',
+    jt: '要求を出したら完了を待たず、他の処理を進める方式です。完了は、後から通知やキューで受け取ります。',
+    et: 'A style where you issue a request and keep working without waiting. Completion is received later, via a notification or a queue.',
+    rel: ['blocking', 'epoll', 'io-uring'] },
+  { id: 'sync-io', c: 'methods', ja: '同期ブロッキングI/O（read() / write()）', en: 'Synchronous blocking I/O (read() / write())',
+    jt: '1件ずつ発行し、完了まで待つ方式です。実質的にキュー深度は1です。単純ですが、待ち時間がすべてバブルになります。',
+    et: 'Issue one request and wait for it to finish. The effective queue depth is 1. It is simple, but all the waiting becomes bubble.',
+    sj: '方式 ①「従来型 同期ブロッキング I/O」', se: 'Method ① "Conventional synchronous blocking I/O"', rel: ['blocking', 'queue-depth', 'bubble'] },
+  { id: 'epoll', c: 'methods', ja: 'epoll + スレッドプール', en: 'epoll + thread pool',
+    jt: 'epoll は、多数の入出力の準備完了を、まとめて監視する仕組みです。ファイルI/Oには真の非同期が弱いため、待ちが出る処理をスレッドプールに任せます。この画面では、実効的なキュー深度を8で頭打ちと仮定しています。',
+    et: 'epoll watches many I/O sources at once for readiness. Because it is weak at truly asynchronous file I/O, blocking work is handed to a thread pool. This screen assumes the effective queue depth caps at 8.',
+    sj: '方式 ②「非同期多重化（epoll + スレッドプール）」', se: 'Method ② "Async multiplexing (epoll + thread pool)"', rel: ['context-switch', 'async', 'queue-depth'] },
+  { id: 'io-uring', c: 'methods', ja: 'io_uring', en: 'io_uring',
+    jt: 'Linuxの新しい非同期I/Oの仕組みです。アプリとカーネルが共有するリングを通して、要求をまとめて渡せます。システムコールの回数を減らせます。',
+    et: 'Linux’s newer asynchronous I/O interface. Requests are handed over in batches through rings shared by the application and the kernel, which reduces the number of system calls.',
+    sj: '方式 ③④', se: 'Methods ③ ④', rel: ['sq-cq', 'batch', 'sqpoll'] },
+  { id: 'sq-cq', c: 'methods', ja: 'SQ / CQ（提出キュー / 完了キュー）', en: 'SQ / CQ (submission / completion queue)',
+    jt: 'SQ にI/O要求を積み、結果は CQ から受け取ります。どちらも、アプリとカーネルが共有するメモリ上のリングです。',
+    et: 'I/O requests are placed on the SQ and results are read from the CQ. Both are rings in memory shared by the application and the kernel.',
+    sj: '方式 ③「標準 SQ/CQ リング共有」', se: 'Method ③ "Standard SQ/CQ ring sharing"', rel: ['io-uring', 'batch'] },
+  { id: 'batch', c: 'methods', ja: 'バッチ発行', en: 'Batch submission',
+    jt: '複数の要求を、1回のシステムコールでまとめて渡すことです。1件あたりのシステムコール費用が下がります。',
+    et: 'Handing over several requests in a single system call. The syscall cost per request drops.',
+    sj: '方式 ③「バッチ発行・Syscall大幅削減」', se: 'Method ③ "Batch submit / far fewer syscalls"', rel: ['syscall', 'io-uring', 'sq-cq'] },
+  { id: 'sqpoll', c: 'methods', ja: 'SQPOLL', en: 'SQPOLL',
+    jt: 'カーネル側のスレッドが、SQを監視し続ける設定です。アプリは、システムコールなしで要求を渡せます。代わりに、カーネルのスレッドがCPUを1つ使います。',
+    et: 'A setting where a kernel thread keeps polling the SQ. The application can submit requests without a system call. In exchange, the kernel thread occupies one CPU.',
+    sj: '方式 ④「io_uring + SQPOLL & Fixed Buffers」', se: 'Method ④ "io_uring + SQPOLL & Fixed Buffers"', rel: ['io-uring', 'syscall', 'fixed-buffers'] },
+  { id: 'fixed-buffers', c: 'methods', ja: 'Fixed Buffers（登録済みバッファ）', en: 'Fixed buffers',
+    jt: '使うメモリを、あらかじめカーネルに登録しておく方法です。I/Oのたびに行う、メモリの登録と解除を省けます。',
+    et: 'Registering the memory to be used with the kernel in advance. It skips the per-I/O work of mapping and unmapping memory.',
+    sj: '方式 ④「ゼロコピー・カーネルポーリング最適化」', se: 'Method ④ "Zero-copy / kernel polling optimization"', rel: ['sqpoll', 'zero-copy'] },
+  { id: 'zero-copy', c: 'methods', ja: 'ゼロコピー', en: 'Zero-copy',
+    jt: 'データをメモリ上で何度もコピーしない方式です。CPUの時間とメモリ帯域の消費が減ります。',
+    et: 'An approach that avoids copying data around in memory. It saves CPU time and memory bandwidth.',
+    rel: ['fixed-buffers', 'dram'] },
+  { id: 'pipelining', c: 'methods', ja: 'パイプライン（処理の重ね合わせ）', en: 'Pipelining (overlap)',
+    jt: 'CPUの計算と、デバイスの転送を同時に進めることです。キュー深度が深いほど重なり、バブルが減ります。',
+    et: 'Letting CPU computation and device transfers proceed at the same time. The deeper the queue, the more they overlap and the smaller the bubble.',
+    sj: '方式 ④（フルQDパイプライン）', se: 'Method ④ (full-QD pipeline)', rel: ['queue-depth', 'bubble', 'cpu-pipeline'] },
+
+  /* ---- Observability ---- */
+  { id: 'observability', c: 'obs', ja: 'オブザーバビリティ（可観測性）', en: 'Observability',
+    jt: 'システム内部の動きを、外から計測して見えるようにすることです。',
+    et: 'Making what happens inside a system visible through measurement from the outside.',
+    rel: ['tracing', 'ebpf'] },
+  { id: 'tracing', c: 'obs', ja: 'トレース', en: 'Tracing',
+    jt: '各イベント（システムコール、スイッチなど）を、時刻付きで記録する計測です。',
+    et: 'Measurement that records each event, such as a syscall or a switch, with a timestamp.',
+    rel: ['ebpf', 'tracepoint'] },
+  { id: 'ebpf', c: 'obs', ja: 'eBPF', en: 'eBPF',
+    jt: 'カーネルの中で、小さなプログラムを安全に動かす仕組みです。カーネルを改造せずに、イベントを計測できます。',
+    et: 'A mechanism for safely running small programs inside the kernel. It lets you measure events without modifying the kernel.',
+    sj: 'モード「実データ取込（eBPF JSON）」', se: 'Mode "Real data import (eBPF JSON)"', rel: ['bpftrace', 'libbpf', 'tracepoint'] },
+  { id: 'bpftrace', c: 'obs', ja: 'bpftrace', en: 'bpftrace',
+    jt: 'eBPFを、短いスクリプトで書けるツールです。数行から数十行で計測できます。',
+    et: 'A tool for writing eBPF programs as short scripts. A few lines to a few dozen lines are enough to measure something.',
+    sj: 'eBPF トレースデータの説明文', se: 'eBPF trace data description', rel: ['ebpf', 'tracepoint', 'libbpf'] },
+  { id: 'libbpf', c: 'obs', ja: 'libbpf', en: 'libbpf',
+    jt: 'eBPFプログラムの読み込みと管理を行う、C言語のライブラリです。本格的なツールを作るときに使います。',
+    et: 'A C library that loads and manages eBPF programs. It is used for building full-fledged tools.',
+    sj: 'eBPF トレースデータの説明文', se: 'eBPF trace data description', rel: ['ebpf', 'bpftrace'] },
+  { id: 'tracepoint', c: 'obs', ja: 'トレースポイント', en: 'Tracepoint',
+    jt: 'カーネルの中に用意された、計測用の固定フックです。sys_enter（システムコール開始）や sched_switch（スレッドの切り替え）などがあります。',
+    et: 'A fixed measurement hook built into the kernel. Examples are sys_enter (syscall start) and sched_switch (thread switch).',
+    rel: ['ebpf', 'bpftrace', 'context-switch'] },
+  { id: 'ns-us', c: 'obs', ja: 'マイクロ秒（μs）とナノ秒（ns）', en: 'Microsecond (μs) and nanosecond (ns)',
+    jt: '1μs は100万分の1秒です。1ns は10億分の1秒です。1μs = 1000ns です。この画面の時間は、すべて μs で表します。',
+    et: 'One μs is one millionth of a second. One ns is one billionth. 1 μs = 1000 ns. All times on this screen are in μs.',
+    sj: '各スライダーとタイムラインの単位', se: 'Unit of the sliders and the timeline', rel: ['clock'] },
+  { id: 'compute', c: 'obs', ja: 'Compute（ユーザー空間処理）', en: 'Compute (user-space work)',
+    jt: 'タイムラインの青です。アプリのコードが、CPU上で動いている時間です。',
+    et: 'The blue segment of the timeline. Time during which the application’s own code runs on the CPU.',
+    sj: '青い区間', se: 'Blue segment', rel: ['user-space', 'kernel-time', 'bubble'] },
+  { id: 'kernel-time', c: 'obs', ja: 'カーネル・Syscall・割り込み待ち', en: 'Kernel / syscall / interrupt time',
+    jt: 'タイムラインのオレンジです。システムコールやカーネルの処理で、CPUが動いている時間です。',
+    et: 'The orange segment of the timeline. Time during which the CPU is busy with syscalls and kernel work.',
+    sj: 'オレンジの区間', se: 'Orange segment', rel: ['syscall', 'interrupt', 'compute'] },
+  { id: 'bubble', c: 'obs', ja: 'バブル（空き時間・Idle）', en: 'Bubble (idle time)',
+    jt: 'タイムラインの斜線です。CPUが何もせず、I/Oの完了などを待っている時間です。大きいほど、改善の余地があります。',
+    et: 'The hatched segment of the timeline. Time during which the CPU does nothing and waits, for example for I/O to complete. The larger it is, the more room for improvement.',
+    sj: '斜線の区間', se: 'Hatched segment', rel: ['off-cpu', 'stall', 'pipelining'] },
+  { id: 'ideal', c: 'obs', ja: '理論最短時間', en: 'Ideal baseline',
+    jt: 'タイムラインの緑の線です。ハードウェアの限界まで並列化でき、無駄なオーバーヘッドがないと仮定したときの完了時間です。',
+    et: 'The green line on the timeline. The completion time assuming work is parallelized to the hardware limit with no wasted overhead.',
+    sj: '緑の縦線 / JSON の ideal_baseline_us', se: 'Green vertical line / ideal_baseline_us in the JSON', rel: ['efficiency', 'bubble'] },
+  { id: 'efficiency', c: 'obs', ja: '効率（%）', en: 'Efficiency (%)',
+    jt: '理論最短時間 ÷ 最も遅いワーカーの合計時間、で計算します。100%に近いほど、理想に近いことを表します。',
+    et: 'Computed as ideal baseline ÷ the total time of the slowest worker. The closer to 100%, the closer to the ideal.',
+    sj: '各カードの指標', se: 'Metric on each card', rel: ['ideal', 'worker', 'skew'] },
+  { id: 'skew', c: 'obs', ja: 'ワーカー間の負荷の偏り', en: 'Load skew between workers',
+    jt: 'ワーカーごとに、処理時間がばらつくことです。全体の完了は、最も遅いワーカーで決まります。',
+    et: 'Differences in processing time between workers. The overall completion is decided by the slowest worker.',
+    sj: 'スライダー「レイテンシばらつき」', se: 'Slider "Latency variance"', rel: ['tail', 'worker', 'efficiency'] }
+];
+
+/* latency scale: [ja, en, ns, label, human-scaled (1ns = 1s)] */
+const LAT = [
+  ['L1 キャッシュ', 'L1 cache', 1, '約 1 ns', '1 秒 / 1 s'],
+  ['L2 キャッシュ', 'L2 cache', 4, '約 4 ns', '4 秒 / 4 s'],
+  ['L3 キャッシュ', 'L3 cache', 15, '約 15 ns', '15 秒 / 15 s'],
+  ['メインメモリ (DRAM)', 'Main memory (DRAM)', 80, '約 80 ns', '約 1.3 分 / ~1.3 min'],
+  ['システムコール（呼び出しのみ）', 'System call (call only)', 500, '数百 ns〜1 μs', '約 8 分 / ~8 min'],
+  ['コンテキストスイッチ', 'Context switch', 3000, '数 μs', '約 50 分 / ~50 min'],
+  ['NVMe SSD 読み出し', 'NVMe SSD read', 80000, '約 80 μs（画面の既定値）', '約 22 時間 / ~22 h'],
+  ['HDD シーク', 'HDD seek', 5000000, '数 ms', '約 58 日 / ~58 days']
+];
+
+/* ============ i18n ============ */
+
+const UI = {
+  ja: { lang: '言語:', cat: '分類:', all: 'すべて', search: '用語を検索（日本語・English）', toc: '目次', where: '画面での位置', rel: '関連',
+        count: '件', noHit: '該当する用語がありません。', viz: '可視化ページを開く ↗',
+        footer: '数値は、桁の感覚をつかむための目安です。CPU・OS・デバイスによって大きく変わります。' },
+  en: { lang: 'Language:', cat: 'Category:', all: 'All', search: 'Search terms (English / 日本語)', toc: 'Contents', where: 'Where on screen', rel: 'Related',
+        count: '', noHit: 'No matching terms.', viz: 'Open the visualization ↗',
+        footer: 'Numbers are rough orders of magnitude. Real values vary widely by CPU, OS and device.' },
+  both: { lang: '言語 / Language:', cat: '分類 / Category:', all: 'すべて / All', search: '用語を検索 / Search terms', toc: '目次 / Contents', where: '画面での位置 / Where on screen', rel: '関連 / Related',
+        count: '', noHit: '該当する用語がありません。 / No matching terms.', viz: '可視化ページを開く / Open the visualization ↗',
+        footer: '数値は、桁の感覚をつかむための目安です。CPU・OS・デバイスによって大きく変わります。 / Numbers are rough orders of magnitude and vary widely by CPU, OS and device.' }
+};
+
+const state = { lang: 'both', cat: 'all', q: '' };
+const byId = Object.fromEntries(TERMS.map(t => [t.id, t]));
+
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function matches(t) {
+  if (state.cat !== 'all' && t.c !== state.cat) return false;
+  const q = state.q.trim().toLowerCase();
+  if (!q) return true;
+  const hay = [];
+  if (state.lang !== 'en') hay.push(t.ja, t.jt, t.sj || '');
+  if (state.lang !== 'ja') hay.push(t.en, t.et, t.se || '');
+  return hay.join('\n').toLowerCase().includes(q);
+}
+
+/* ============ render ============ */
+
+function termCard(t) {
+  const L = state.lang, ui = UI[L];
+  const name = L === 'en'
+    ? `<div class="term-name">${esc(t.en)}</div>`
+    : `<div class="term-name">${esc(t.ja)}</div>${L === 'both' ? `<div class="term-en">${esc(t.en)}</div>` : ''}`;
+  const text = (L !== 'en' ? `<div class="term-text">${esc(t.jt)}</div>` : '')
+             + (L !== 'ja' ? `<div class="term-text ${L === 'both' ? 'en' : ''}">${esc(t.et)}</div>` : '');
+  const seenTxt = L === 'en' ? t.se : (L === 'ja' ? t.sj : (t.sj ? `${t.sj} / ${t.se}` : ''));
+  const seen = seenTxt ? `<span class="badge seen" title="${esc(ui.where)}">${esc(ui.where)}: ${esc(seenTxt)}</span>` : '';
+  const rel = (t.rel || []).filter(id => byId[id]).map(id => {
+    const r = byId[id];
+    const label = L === 'en' ? r.en : r.ja;
+    return `<a class="badge rel" href="#${r.id}" data-goto="${r.id}">${esc(label)}</a>`;
+  }).join('');
+  return `<div class="term-card" id="${t.id}">
+    <div class="term-top">${name}</div>${text}
+    <div class="term-meta">${seen}${rel ? `<span class="badge" style="border:none;background:none;padding:0;">${esc(ui.rel)}:</span>${rel}` : ''}</div>
+  </div>`;
+}
+
+function renderGuide() {
+  const L = state.lang;
+  const ja = `
+    <div class="section-title">このページの使い方 / How to use</div>
+    <p class="desc">可視化ページの横にこのページを開き、分からない言葉を探してください。章は、CPUの内部から始まり、OS、ストレージ、I/O方式、観測の順に進みます。上から順に読むと、タイムラインの意味までつながります。</p>
+    <p class="desc">各用語の緑のバッジは、可視化ページのどこに出てくるかを示します。「関連」のバッジを押すと、その用語へ移動します。</p>`;
+  const en = `
+    <p class="desc en">Open this page next to the visualization and look up any unfamiliar word. The chapters start inside the CPU, then move through the OS, storage, I/O methods, and observability. Reading top to bottom leads up to the meaning of the timeline.</p>
+    <p class="desc en">The green badge on each term shows where it appears on the visualization page. Click a “Related” badge to jump to that term.</p>`;
+  const enOnly = `
+    <div class="section-title">How to use this page</div>${en.replace(' en"', '"')}`;
+  const timeline = `
+    <div class="section-title" style="margin-top:14px;">${L === 'en' ? 'How to read the timeline' : (L === 'ja' ? 'タイムラインの読み方' : 'タイムラインの読み方 / How to read the timeline')}</div>
+    <p class="desc">${L === 'en' ? 'Each row is one worker. Its bar is split into three kinds of time. The total length is the time that worker needs.'
+      : 'タイムラインの1行は、ワーカー1つです。バーは3種類の時間に分かれ、全体の長さが、そのワーカーに必要な時間です。'}
+      ${L === 'both' ? '<br><span class="desc en">Each row is one worker. Its bar is split into three kinds of time. The total length is the time that worker needs.</span>' : ''}</p>
+    <div class="legend-bar">
+      <div class="legend-item"><span class="swatch compute"></span><span>${L === 'en' ? 'Compute (user space)' : 'ユーザー空間処理 (Compute)'}${L === 'both' ? ' / Compute' : ''}</span></div>
+      <div class="legend-item"><span class="swatch kernel"></span><span>${L === 'en' ? 'Kernel / syscall / interrupt' : 'カーネル・Syscall・割り込み'}${L === 'both' ? ' / Kernel' : ''}</span></div>
+      <div class="legend-item"><span class="swatch bubble"></span><span>${L === 'en' ? 'Bubble (idle / room to improve)' : '空き時間・バブル'}${L === 'both' ? ' / Bubble' : ''}</span></div>
+      <div class="legend-item"><span class="swatch ideal"></span><span>${L === 'en' ? 'Ideal baseline' : '理論最短'}${L === 'both' ? ' / Ideal' : ''}</span></div>
+    </div>
+    <div class="timeline-wrapper">
+      <div class="ideal-line" style="left: calc(74px + (100% - 82px) * 0.30);"><div class="ideal-tag">${L === 'en' ? 'ideal' : '理論最短'}</div></div>
+      ${[['W0', 24, 20, 56], ['W1', 22, 16, 50], ['W2', 25, 22, 63]].map(r =>
+        `<div class="worker-row"><div class="worker-label">${r[0]}</div><div class="track">
+          <div class="seg seg-compute" style="width:${r[1]}%"></div>
+          <div class="seg seg-kernel" style="width:${r[2]}%"></div>
+          <div class="seg seg-bubble" style="width:${r[3]}%"></div></div></div>`).join('')}
+    </div>
+    <p class="desc" style="margin-top:8px;">${L === 'en' ? 'The longest row decides completion. Shrinking the hatched part (bubble) moves it toward the green line.'
+      : '一番長い行が、全体の完了時間を決めます。斜線（バブル）を縮めると、緑の線に近づきます。'}
+      ${L === 'both' ? '<br><span class="desc en">The longest row decides completion. Shrinking the hatched part (bubble) moves it toward the green line.</span>' : ''}</p>`;
+  document.getElementById('guidePanel').innerHTML = (L === 'en' ? enOnly : (L === 'ja' ? ja : ja + en)) + timeline;
+}
+
+function renderLatency() {
+  const L = state.lang;
+  const max = Math.log10(5e6);
+  const rows = LAT.map(r => {
+    const w = Math.max(2, (Math.log10(r[2]) / max) * 100);
+    const slow = r[2] >= 3000;
+    const name = L === 'en' ? r[1] : (L === 'ja' ? r[0] : `${r[0]}<small>${r[1]}</small>`);
+    return `<tr><td class="lat-name">${name}</td>
+      <td class="lat-bar-cell"><div class="lat-bar ${slow ? 'slow' : ''}" style="width:${w}%"></div></td>
+      <td class="lat-val">${r[3]}</td><td class="lat-human lat-human-col">${r[4]}</td></tr>`;
+  }).join('');
+  const title = L === 'en' ? 'Sense of scale: how slow is each layer?' : (L === 'ja' ? '桁の感覚：各層はどれくらい遅いか' : '桁の感覚 / Sense of scale: how slow is each layer?');
+  const d1 = L === 'en'
+    ? 'Bars use a log scale. The right column rescales time so that 1 ns = 1 second.'
+    : 'バーは対数スケールです。右の列は、1 ns を 1 秒に置き換えたときの時間です。';
+  const d2 = 'Bars use a log scale. The right column rescales time so that 1 ns = 1 second.';
+  document.getElementById('latencyPanel').innerHTML = `
+    <div class="section-title">${title}</div>
+    <p class="desc">${d1}</p>${L === 'both' ? `<p class="desc en">${d2}</p>` : ''}
+    <table class="lat-table"><tbody>${rows}</tbody></table>
+    <p class="desc" style="margin-top:8px;">${L === 'en' ? 'Typical orders of magnitude only. Real values vary.' : (L === 'ja' ? '代表的な桁の目安です。実際の値は環境で変わります。' : '代表的な桁の目安です。実際の値は環境で変わります。 / Typical orders of magnitude only. Real values vary.')}</p>`;
+}
+
+function render() {
+  const L = state.lang, ui = UI[L];
+  document.documentElement.lang = L === 'en' ? 'en' : 'ja';
+  document.getElementById('lblLang').textContent = ui.lang;
+  document.getElementById('lblCat').textContent = ui.cat;
+  document.getElementById('tocTitle').textContent = ui.toc;
+  document.getElementById('searchBox').placeholder = ui.search;
+  document.getElementById('linkViz').textContent = ui.viz;
+  document.getElementById('footer').textContent = ui.footer;
+
+  // category pills
+  const catPills = document.getElementById('catPills');
+  const chName = c => L === 'en' ? c.en : c.ja;
+  catPills.innerHTML = `<button class="pill-btn ${state.cat === 'all' ? 'active' : ''}" data-cat="all">${esc(ui.all)}</button>` +
+    CHAPTERS.map(c => `<button class="pill-btn ${state.cat === c.id ? 'active' : ''}" data-cat="${c.id}">${esc(chName(c))}</button>`).join('');
+
+  renderGuide();
+  renderLatency();
+
+  // chapters
+  let total = 0;
+  const tocItems = [];
+  const html = CHAPTERS.map(ch => {
+    const items = TERMS.filter(t => t.c === ch.id && matches(t));
+    if (!items.length) return '';
+    total += items.length;
+    const title = L === 'en' ? esc(ch.en) : (L === 'ja' ? esc(ch.ja) : `${esc(ch.ja)}<span class="en">${esc(ch.en)}</span>`);
+    const desc = L === 'en' ? ch.de : (L === 'ja' ? ch.dj : `${ch.dj}<br>${ch.de}`);
+    tocItems.push(`<a href="#ch-${ch.id}" data-goto="ch-${ch.id}"><span>${L === 'en' ? esc(ch.en) : esc(ch.ja)}${L === 'both' ? `<span class="sub">${esc(ch.en)}</span>` : ''}</span><span class="n">${items.length}</span></a>`);
+    return `<section class="chapter" id="ch-${ch.id}">
+      <div class="chapter-head"><h2>${title}</h2><p>${desc}</p></div>
+      <div class="term-grid">${items.map(termCard).join('')}</div></section><div style="height:22px"></div>`;
+  }).join('');
+  document.getElementById('chapters').innerHTML = total ? html : `<div class="panel empty">${esc(ui.noHit)}</div>`;
+  document.getElementById('toc').innerHTML = tocItems.join('') || `<div class="desc">${esc(ui.noHit)}</div>`;
+
+  document.querySelectorAll('#langPills .pill-btn').forEach(b => b.classList.toggle('active', b.dataset.lang === L));
+}
+
+/* ============ events ============ */
+
+function goto(id) {
+  const el = document.getElementById(id);
+  if (!el) return false;
+  el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  if (el.classList.contains('term-card')) {
+    el.classList.add('flash');
+    setTimeout(() => el.classList.remove('flash'), 1800);
+  }
+  return true;
+}
+
+function gotoHash() {
+  const id = decodeURIComponent(location.hash.replace('#', ''));
+  if (!id) return;
+  if (!document.getElementById(id) && byId[id]) {
+    // filtered out: reset filters then retry
+    state.cat = 'all'; state.q = '';
+    document.getElementById('searchBox').value = '';
+    render();
+  }
+  setTimeout(() => goto(id), 30);
+}
+
+document.getElementById('langPills').addEventListener('click', e => {
+  const b = e.target.closest('[data-lang]');
+  if (!b) return;
+  state.lang = b.dataset.lang;
+  render();
+});
+document.getElementById('catPills').addEventListener('click', e => {
+  const b = e.target.closest('[data-cat]');
+  if (!b) return;
+  state.cat = b.dataset.cat;
+  render();
+});
+document.getElementById('searchBox').addEventListener('input', e => {
+  state.q = e.target.value;
+  render();
+});
+document.addEventListener('click', e => {
+  const a = e.target.closest('[data-goto]');
+  if (!a) return;
+  e.preventDefault();
+  const id = a.dataset.goto;
+  history.replaceState(null, '', '#' + id);
+  if (!goto(id) && byId[id]) { state.cat = 'all'; state.q = ''; document.getElementById('searchBox').value = ''; render(); setTimeout(() => goto(id), 30); }
+});
+window.addEventListener('hashchange', gotoHash);
+
+render();
+gotoHash();
+</script>
+</body>
+</html>

@@ -1,0 +1,856 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tensortiger Parallel — 用語・計算解説 / Glossary</title>
+<style>
+  :root {
+    --bg: #0b0f19;
+    --surface: #111827;
+    --surface-2: #1e293b;
+    --border: #1f2937;
+    --border-bright: #334155;
+    --text: #f8fafc;
+    --muted: #94a3b8;
+    --cyan: #06b6d4;
+    --cyan-glow: rgba(6, 182, 212, 0.18);
+    --orange: #f97316;
+    --compute: #06b6d4;
+    --comm: #f97316;
+    --ideal: #f43f5e;
+    --oom-bg: rgba(239, 68, 68, 0.12);
+    --oom-text: #fca5a5;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans", "Noto Sans JP", sans-serif;
+    background: var(--bg); color: var(--text); line-height: 1.6;
+  }
+  .header {
+    background: rgba(17, 24, 39, 0.94); backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--border-bright); padding: 14px 24px;
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 16px; position: sticky; top: 0; z-index: 20;
+  }
+  .brand-lockup { display: flex; align-items: center; gap: 14px; }
+  .brand-emblem {
+    width: 52px; height: 52px; display: flex; align-items: center; justify-content: center;
+    background: #ffffff; border: 2px solid rgba(255,255,255,0.9); border-radius: 13px;
+    overflow: hidden; box-shadow: 0 2px 10px rgba(0,0,0,0.45); flex-shrink: 0;
+  }
+  .brand-emblem img { width: 100%; height: 100%; object-fit: contain; display: block; }
+  .brand-wordmark { display: flex; flex-direction: column; }
+  .brand-title-row { display: flex; align-items: center; gap: 10px; }
+  .brand-name { font-size: 1.45rem; font-weight: 800; letter-spacing: -0.025em; color: #fff; line-height: 1.1; }
+  .module-pill {
+    background: linear-gradient(135deg, rgba(6,182,212,0.2), rgba(249,115,22,0.2));
+    color: #67e8f9; border: 1px solid rgba(6,182,212,0.45); font-size: 0.7rem; font-weight: 800;
+    padding: 2px 9px; border-radius: 999px; letter-spacing: 0.06em; text-transform: uppercase;
+  }
+  .brand-tagline { font-size: 0.7rem; font-weight: 700; letter-spacing: 0.09em; color: var(--muted); text-transform: uppercase; margin-top: 3px; }
+  .header-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+  .gpu-selector { display: flex; align-items: center; background: var(--bg); padding: 3px; border-radius: 10px; border: 1px solid var(--border-bright); }
+  .gpu-btn {
+    border: none; background: transparent; padding: 6px 13px; font-size: 0.82rem; font-weight: 700;
+    color: var(--muted); border-radius: 7px; cursor: pointer; transition: all 0.15s;
+  }
+  .gpu-btn:hover { color: #fff; }
+  .gpu-btn.active { background: linear-gradient(135deg, var(--cyan), #0284c7); color: #fff; box-shadow: 0 0 12px rgba(6,182,212,0.4); }
+  .link-btn {
+    text-decoration: none; background: var(--surface-2); color: #f8fafc; border: 1px solid var(--border-bright);
+    padding: 7px 13px; border-radius: 10px; font-size: 0.82rem; font-weight: 700; transition: border-color 0.15s;
+  }
+  .link-btn:hover { border-color: var(--orange); }
+
+  .container { max-width: 1380px; margin: 0 auto; padding: 18px 20px 44px; }
+  .presets-bar {
+    background: var(--surface); border: 1px solid var(--border-bright); border-radius: 12px;
+    padding: 12px 16px; margin-bottom: 16px; display: flex; flex-wrap: wrap; align-items: center;
+    justify-content: space-between; gap: 12px;
+  }
+  .preset-group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .preset-label { font-size: 0.76rem; font-weight: 700; color: var(--muted); margin-right: 4px; }
+  .chip-btn {
+    border: 1px solid var(--border-bright); background: var(--bg); color: #cbd5e1; padding: 5px 11px;
+    border-radius: 8px; font-size: 0.78rem; font-weight: 600; cursor: pointer; transition: all 0.15s;
+  }
+  .chip-btn:hover { border-color: var(--cyan); color: #fff; }
+  .chip-btn.active { background: var(--cyan-glow); border-color: var(--cyan); color: #67e8f9; font-weight: 700; }
+  .search {
+    min-width: 220px; flex: 0 1 320px; background: var(--bg); color: var(--text);
+    border: 1px solid var(--border-bright); border-radius: 8px; padding: 7px 12px; font-size: 0.85rem; font-family: inherit;
+  }
+  .search:focus { outline: none; border-color: var(--cyan); }
+
+  .main-grid { display: grid; grid-template-columns: 290px 1fr; gap: 18px; align-items: start; }
+  @media (max-width: 1024px) { .main-grid { grid-template-columns: 1fr; } .toc-card { position: static !important; } }
+  .control-card { background: var(--surface); border: 1px solid var(--border-bright); border-radius: 12px; padding: 13px 15px; }
+  .control-card h3, .panel-title {
+    margin: 0 0 10px; font-size: 0.78rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em;
+  }
+  .toc-card { position: sticky; top: 92px; max-height: calc(100vh - 110px); overflow-y: auto; }
+  .toc a {
+    display: flex; justify-content: space-between; gap: 8px; text-decoration: none; color: #e2e8f0;
+    font-size: 0.84rem; font-weight: 600; padding: 6px 8px; border-radius: 8px;
+  }
+  .toc a:hover { background: var(--surface-2); }
+  .toc a .n { color: var(--muted); font-size: 0.74rem; font-variant-numeric: tabular-nums; }
+  .toc .sub { color: var(--muted); font-size: 0.7rem; display: block; font-weight: 500; }
+
+  .content { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+  .desc { font-size: 0.84rem; color: #cbd5e1; margin: 0 0 8px; }
+  .desc.en { color: var(--muted); }
+  .desc b { color: #fff; }
+  .desc code { font-family: ui-monospace, Menlo, Consolas, monospace; color: #a5f3fc; background: var(--bg); padding: 0 5px; border-radius: 4px; }
+
+  .legend-bar {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 16px; background: var(--bg);
+    border: 1px solid var(--border-bright); border-radius: 10px; padding: 9px 14px; margin: 8px 0; font-size: 0.78rem;
+  }
+  .legend-item { display: flex; align-items: center; gap: 6px; font-weight: 600; color: #e2e8f0; }
+  .swatch { width: 14px; height: 14px; border-radius: 3px; display: inline-block; }
+  .swatch.compute { background: var(--compute); }
+  .swatch.comm { background: var(--comm); }
+  .swatch.bubble { background: repeating-linear-gradient(-45deg, #0f172a, #0f172a 4px, #1e293b 4px, #1e293b 8px); border: 1px solid #334155; }
+  .swatch.ideal { width: 3px; height: 16px; background: var(--ideal); }
+
+  /* tables */
+  .tbl { width: 100%; border-collapse: collapse; font-size: 0.8rem; margin-top: 6px; }
+  .tbl th, .tbl td { padding: 6px 8px; border-bottom: 1px solid var(--border-bright); text-align: right; font-variant-numeric: tabular-nums; }
+  .tbl th:first-child, .tbl td:first-child { text-align: left; }
+  .tbl th { color: var(--muted); font-size: 0.72rem; font-weight: 700; }
+  .tbl td.hl { color: #38bdf8; font-weight: 700; }
+  .tbl-wrap { overflow-x: auto; }
+  .tbl.left th, .tbl.left td { text-align: left; vertical-align: top; }
+  .tbl.left td.m { white-space: nowrap; font-weight: 700; color: #f8fafc; }
+  .tbl.left small { display: block; color: var(--muted); font-size: 0.72rem; margin-top: 2px; }
+
+  /* PP demo (same look as the simulator timeline) */
+  .demo-controls { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; margin: 8px 0 10px; }
+  .opt-toggle {
+    display: flex; align-items: center; gap: 8px; background: var(--surface-2); border: 1px solid var(--border-bright);
+    padding: 6px 12px; border-radius: 10px; cursor: pointer; font-size: 0.8rem; font-weight: 700; user-select: none;
+  }
+  .opt-toggle:hover { border-color: var(--orange); }
+  .opt-toggle input { accent-color: var(--orange); width: 16px; height: 16px; cursor: pointer; }
+  .mini-slider { display: flex; align-items: center; gap: 8px; font-size: 0.78rem; font-weight: 600; color: #e2e8f0; }
+  .mini-slider input { accent-color: var(--cyan); width: 140px; }
+  .slider-val { color: #38bdf8; font-weight: 700; font-variant-numeric: tabular-nums; min-width: 38px; }
+  .metrics-row { display: flex; flex-wrap: wrap; gap: 12px; font-size: 0.8rem; margin: 10px 0; }
+  .metric-box { background: var(--bg); border: 1px solid var(--border-bright); border-radius: 8px; padding: 4px 11px; }
+  .metric-box span.lbl { color: var(--muted); font-size: 0.7rem; display: block; }
+  .metric-box strong { font-size: 0.9rem; color: #f8fafc; font-variant-numeric: tabular-nums; }
+  .scale-note { font-size: 0.7rem; color: var(--muted); margin-bottom: 4px; display: flex; justify-content: space-between; }
+  .timeline-wrapper {
+    position: relative; border: 1px solid var(--border-bright); border-radius: 8px;
+    background: repeating-linear-gradient(-45deg, #090d16, #090d16 6px, #131b2e 6px, #131b2e 12px);
+    padding: 6px 0; overflow: hidden;
+  }
+  .gpu-row { display: flex; align-items: center; height: 26px; margin-bottom: 3px; }
+  .gpu-row:last-child { margin-bottom: 0; }
+  .gpu-label {
+    width: 66px; flex-shrink: 0; font-size: 0.72rem; font-weight: 700; color: #cbd5e1; padding-left: 9px;
+    background: rgba(17,24,39,0.94); height: 100%; display: flex; align-items: center;
+    border-right: 1px solid var(--border-bright); z-index: 2;
+  }
+  .track { position: relative; flex: 1; height: 22px; }
+  .block {
+    position: absolute; top: 1px; height: 20px; border-radius: 3px; font-size: 0.66rem; font-weight: 700; color: #fff;
+    display: flex; align-items: center; justify-content: center; overflow: hidden; white-space: nowrap;
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,0.18);
+  }
+  .block.compute { background: linear-gradient(180deg, #06b6d4, #0891b2); }
+  .block.comm { background: linear-gradient(180deg, #f97316, #ea580c); }
+  .ideal-line { position: absolute; top: 0; bottom: 0; border-left: 2px dashed var(--ideal); z-index: 5; pointer-events: none; }
+  .ideal-tag {
+    position: absolute; top: 2px; transform: translateX(4px); background: rgba(244,63,94,0.94); color: #fff;
+    font-size: 0.65rem; font-weight: 700; padding: 1px 6px; border-radius: 4px; white-space: nowrap;
+  }
+  .insight-bar {
+    margin-top: 10px; font-size: 0.78rem; color: #cbd5e1; background: rgba(15,23,42,0.75);
+    border-left: 3px solid var(--orange); padding: 6px 11px; border-radius: 0 6px 6px 0;
+  }
+
+  /* chapters & cards */
+  .chapter { scroll-margin-top: 92px; }
+  .chapter-head { margin-bottom: 12px; }
+  .chapter-head h2 { margin: 0; font-size: 1.15rem; font-weight: 800; color: #fff; }
+  .chapter-head h2 .en { color: #67e8f9; font-size: 0.82rem; font-weight: 700; margin-left: 10px; letter-spacing: 0.04em; }
+  .chapter-head p { margin: 2px 0 0; font-size: 0.8rem; color: var(--muted); }
+  .term-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(390px, 1fr)); gap: 14px; }
+  @media (max-width: 480px) { .term-grid { grid-template-columns: 1fr; } }
+  .term-card {
+    background: var(--surface); border: 1px solid var(--border-bright); border-radius: 14px; padding: 14px 16px;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.25); scroll-margin-top: 96px; transition: border-color 0.2s, box-shadow 0.2s;
+    min-width: 0;
+  }
+  .term-card.wide { grid-column: 1 / -1; }
+  .term-card.flash { border: 1.5px solid var(--cyan); box-shadow: 0 0 20px rgba(6,182,212,0.25); }
+  .term-name { font-size: 1rem; font-weight: 800; color: #fff; }
+  .term-en { font-size: 0.74rem; color: #67e8f9; font-weight: 700; letter-spacing: 0.03em; margin-bottom: 6px; }
+  .term-text { font-size: 0.84rem; color: #e2e8f0; margin-top: 6px; }
+  .term-text.en { color: var(--muted); margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--border-bright); }
+  .code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.74rem; color: #a5f3fc;
+    background: var(--bg); border: 1px solid var(--border-bright); border-radius: 8px; padding: 8px 10px;
+    margin-top: 8px; white-space: pre-wrap; overflow-x: auto; line-height: 1.55;
+  }
+  .term-meta { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; align-items: center; }
+  .badge {
+    font-size: 0.72rem; font-weight: 700; padding: 2px 8px; border-radius: 6px; background: var(--surface-2);
+    color: #cbd5e1; border: 1px solid var(--border-bright);
+  }
+  .badge.seen { color: #67e8f9; border-color: rgba(6,182,212,0.45); background: var(--cyan-glow); }
+  .badge.label { border: none; background: none; padding: 0; color: var(--muted); }
+  a.badge.rel { text-decoration: none; color: #fdba74; border-color: rgba(249,115,22,0.4); cursor: pointer; }
+  a.badge.rel:hover { border-color: var(--orange); }
+  .empty { color: var(--muted); font-size: 0.9rem; padding: 20px; text-align: center; }
+  footer { font-size: 0.75rem; color: var(--muted); text-align: center; margin-top: 8px; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="brand-lockup">
+    <div class="brand-emblem"><img src="../../assets/tensortiger.jpg" alt="Tensortiger Logo" onerror="this.style.display='none'"></div>
+    <div class="brand-wordmark">
+      <div class="brand-title-row">
+        <span class="brand-name">Tensortiger</span>
+        <span class="module-pill">Glossary</span>
+      </div>
+      <div class="brand-tagline">LLM INFERENCE &amp; COMPUTE OBSERVABILITY</div>
+    </div>
+  </div>
+  <div class="header-controls">
+    <div class="gpu-selector" id="langPills">
+      <button class="gpu-btn" data-lang="ja">日本語</button>
+      <button class="gpu-btn" data-lang="en">English</button>
+      <button class="gpu-btn active" data-lang="both">日本語 + English</button>
+    </div>
+    <a class="link-btn" id="linkSim" href="../../simulators/gpu/parallel-scaling/gpu_parallel_scaling_simulator.html" target="_blank" rel="noopener">シミュレーターを開く ↗</a>
+  </div>
+</div>
+
+<div class="container">
+  <div class="presets-bar">
+    <div class="preset-group">
+      <span class="preset-label" id="lblCat">分類 / Category:</span>
+      <span id="catPills" class="preset-group"></span>
+    </div>
+    <input type="search" class="search" id="searchBox">
+  </div>
+
+  <div class="main-grid">
+    <aside class="control-card toc-card">
+      <h3 id="tocTitle">目次 / Contents</h3>
+      <nav class="toc" id="toc"></nav>
+    </aside>
+
+    <main class="content">
+      <div class="control-card" id="guidePanel"></div>
+      <div class="control-card" id="sizePanel"></div>
+      <div class="control-card" id="demoPanel"></div>
+      <div id="chapters"></div>
+      <footer id="footer"></footer>
+    </main>
+  </div>
+</div>
+
+<script>
+/* ================= DATA ================= */
+
+const CHAPTERS = [
+  { id: 'llm', ja: 'LLM推論の基本', en: 'LLM Inference Basics',
+    dj: 'モデルの大きさや形が、なぜ計算時間とメモリを決めるのかを見ます。', de: 'Why the size and shape of a model determine compute time and memory.' },
+  { id: 'gpu', ja: 'GPUとメモリ・通信', en: 'GPUs, Memory and Communication',
+    dj: 'GPUのメモリ上限と、GPU同士をつなぐ通信の言葉です。', de: 'GPU memory limits and the words for links between GPUs.' },
+  { id: 'par', ja: '並列化の方式', en: 'Parallelism Methods',
+    dj: '画面で比べる3方式（TP・PP・DP）と、最適化技術です。', de: 'The three methods compared on screen (TP, PP, DP) and the optimizations.' },
+  { id: 'screen', ja: '画面の読み方', en: 'Reading the Screen',
+    dj: 'タイムライン、指標、プリセットの意味です。', de: 'What the timeline, the metrics, and the presets mean.' },
+  { id: 'calc', ja: '計算の仕組み', en: 'How the Simulator Computes',
+    dj: 'シミュレーターが時間をどう計算しているかを、式で示します。', de: 'The formulas the simulator uses to compute time.' }
+];
+
+/* c: chapter / sj,se: where on screen / rel: related ids / code: formula block / wide: full-width */
+const TERMS = [
+  /* ---------- LLM basics ---------- */
+  { id: 'llm-inference', c: 'llm', ja: 'LLM推論', en: 'LLM inference',
+    jt: '学習済みの大規模言語モデルに入力を与え、出力を生成する処理です。この画面は、その処理を複数GPUに分けたときの完了時間を比べます。',
+    et: 'Feeding input to a trained large language model and generating output. This screen compares completion time when that work is split across several GPUs.',
+    rel: ['parallelism', 'token'] },
+  { id: 'token', c: 'llm', ja: 'トークン', en: 'Token',
+    jt: '文章を細かく分けた単位です。モデルは、トークン単位で入力を読み、出力を作ります。画面では、リクエストの重さを、トークン数で表します。',
+    et: 'A small unit into which text is split. A model reads input and writes output token by token. The screen expresses a request’s weight as its token count.',
+    sj: 'スライダー「平均トークン長」', se: 'Slider "Average token length"', rel: ['request', 'prefill-decode', 'token-dist'] },
+  { id: 'prefill-decode', c: 'llm', ja: 'プリフィルとデコード', en: 'Prefill and decode',
+    jt: 'プリフィルは、入力全体を一括で処理する段階です。デコードは、出力を1トークンずつ作る段階です。デコードは繰り返しが多く、長いほどTPの通信回数が増えます。',
+    et: 'Prefill processes the whole input at once. Decode produces output one token at a time. Decode repeats many times, so longer sequences mean more TP communication rounds.',
+    sj: 'TPの通信待ちが、系列長で増える（系列長係数）', se: 'TP communication grows with sequence length (sequence factor)', rel: ['tp', 'allreduce', 'calc-tp'] },
+  { id: 'request', c: 'llm', ja: 'リクエスト（R1〜Rn）', en: 'Request (R1–Rn)',
+    jt: '1回の問い合わせです。画面では、R1、R2 … というラベルのブロックで表します。同時バッチのリクエスト数は、2〜16件です。',
+    et: 'One query. On screen it appears as blocks labeled R1, R2 and so on. The concurrent batch holds 2 to 16 requests.',
+    sj: 'スライダー「同時バッチ リクエスト数」/ ブロックのラベル', se: 'Slider "Concurrent batch requests" / block labels', rel: ['token', 'dp'] },
+  { id: 'layer', c: 'llm', ja: 'レイヤー数（深さ）', en: 'Number of layers (depth)',
+    jt: 'Transformerのブロックを、積み重ねた数です。深いほど計算が増えます。TPでは通信の回数も増えます。PPでは、この層をGPUに割り当てます。',
+    et: 'How many Transformer blocks are stacked. More layers mean more compute, and in TP more communication rounds. In PP the layers are assigned to GPUs.',
+    sj: 'スライダー ②「レイヤー数（深さ）」', se: 'Slider ② "Layers (depth)"', rel: ['hidden', 'stage', 'tp'] },
+  { id: 'hidden', c: 'llm', ja: '隠れ層次元数（幅）', en: 'Hidden dimension (width)',
+    jt: '各層が扱うベクトルの大きさです。広いほど、1層あたりの計算とメモリが増えます。',
+    et: 'The size of the vectors each layer handles. The wider it is, the more compute and memory per layer.',
+    sj: 'スライダー ③「隠れ層次元数（幅）」', se: 'Slider ③ "Hidden dimension (width)"', rel: ['layer', 'kv-cache', 'calc-limits'] },
+  { id: 'dense', c: 'llm', ja: 'Dense（密）モデル', en: 'Dense model',
+    jt: '毎トークン、ほぼ全パラメータを使うモデルです。画面の8B・70B・405Bのプリセットが当たります。',
+    et: 'A model that uses nearly all its parameters for every token. The 8B, 70B, and 405B presets on screen are dense.',
+    sj: 'プリセット「小型/大型/超大型 Dense」', se: 'Presets "Small / Large / Huge Dense"', rel: ['moe', 'weight-size'] },
+  { id: 'moe', c: 'llm', ja: 'MoE（Mixture of Experts）', en: 'MoE (Mixture of Experts)',
+    jt: '複数の専門家（エキスパート）のうち、一部だけを使うモデルです。計算は軽くなりますが、全エキスパートの重みをVRAMに置く必要があります。画面のMoEアクティブ率は、計算コストにだけ効き、VRAMには効きません。MoEには、エキスパートを分けるEP（エキスパート並列）もありますが、この画面には含まれません。',
+    et: 'A model that activates only some of its experts. Compute gets lighter, but the weights of all experts must still sit in VRAM. The MoE active ratio on screen affects compute cost only, not VRAM. MoE also has EP (expert parallelism), which this screen does not include.',
+    sj: 'スライダー ④「MoE アクティブ率」', se: 'Slider ④ "MoE active ratio"', rel: ['dense', 'weight-size', 'parallelism'] },
+  { id: 'kv-cache', c: 'llm', ja: 'KVキャッシュ', en: 'KV cache',
+    jt: '過去のトークンのKeyとValueを保存し、再計算を避ける仕組みです。系列が長いほど、同時バッチが大きいほど、増えます。画面の「VRAM / GPU」に含まれます。',
+    et: 'Stores the Keys and Values of past tokens to avoid recomputing them. It grows with longer sequences and bigger batches. It is included in "VRAM / GPU" on screen.',
+    sj: 'カードの「VRAM / GPU」', se: '"VRAM / GPU" badge on each card', rel: ['kv-heads', 'kv-dup', 'calc-kv'] },
+  { id: 'kv-heads', c: 'llm', ja: 'KVヘッド数（GQA）', en: 'KV heads (GQA)',
+    jt: 'GQA（Grouped Query Attention）は、複数のクエリヘッドで、KeyとValueを共有する方式です。KVヘッドが少ないほど、KVキャッシュが小さくなります。TPでGPU数がKVヘッド数を超えると、KVが複製されます。',
+    et: 'GQA (Grouped Query Attention) lets several query heads share Keys and Values. Fewer KV heads mean a smaller KV cache. In TP, when GPUs outnumber KV heads, the KV is duplicated.',
+    sj: 'スライダー ⑤「KVヘッド数 (GQA)」', se: 'Slider ⑤ "KV heads (GQA)"', rel: ['kv-cache', 'kv-dup', 'tp'] },
+  { id: 'vocab', c: 'llm', ja: '語彙・入出力層', en: 'Vocabulary and I/O layers',
+    jt: '入力側の埋め込み層と、出力側の層です。語彙が大きいと重くなります。PPでは、先頭と末尾のステージに載るため、両端のGPUだけが重くなります。',
+    et: 'The embedding layer on the input side and the output layer on the other end. A large vocabulary makes them heavy. In PP they sit on the first and last stages, so only the end GPUs get heavier.',
+    sj: 'スライダー ⑥「語彙・入出力層の偏り」', se: 'Slider ⑥ "Vocabulary / I/O layer skew"', rel: ['stage', 'pp', 'calc-pp'] },
+  { id: 'precision', c: 'llm', ja: '数値精度（FP16 / FP8）', en: 'Numeric precision (FP16 / FP8)',
+    jt: '重み1個を、何バイトで持つかを表します。FP16は2バイト、FP8は1バイトです。重みのサイズは、パラメータ数 × バイト数です。',
+    et: 'How many bytes one weight takes. FP16 is 2 bytes and FP8 is 1 byte. Weight size is parameter count × bytes per parameter.',
+    rel: ['weight-size'] },
+  { id: 'weight-size', c: 'llm', ja: 'モデル重みサイズ', en: 'Model weight size',
+    jt: 'モデルの重みが、VRAMに占める量です。8BのモデルはFP16で約16GBです。画面のプリセットは、8B=16GB、70B=140GB、405B=480GB、MoE=240GBです。上の「モデルサイズとVRAMの目安」の表も見てください。',
+    et: 'How much VRAM the model weights occupy. An 8B model is about 16 GB in FP16. The presets on screen are 8B=16 GB, 70B=140 GB, 405B=480 GB, MoE=240 GB. See also the sizing table above.',
+    sj: 'スライダー ①「モデル重みサイズ」', se: 'Slider ① "Model weight size"', rel: ['precision', 'vram', 'oom'] },
+
+  /* ---------- GPU ---------- */
+  { id: 'gpu', c: 'gpu', ja: 'GPU', en: 'GPU',
+    jt: '並列計算に向いた演算装置です。LLMの行列計算を高速に行います。画面のタイムラインでは、1枚のGPUが1行に当たります。',
+    et: 'A processor suited to parallel computation, which runs the matrix math of an LLM quickly. On the timeline, one GPU is one row.',
+    sj: 'ヘッダー「2 / 4 / 8 / 16 GPU」/ タイムラインの行', se: 'Header "2 / 4 / 8 / 16 GPU" / timeline rows', rel: ['vram', 'node'] },
+  { id: 'vram', c: 'gpu', ja: 'VRAM（HBM）', en: 'VRAM (HBM)',
+    jt: 'GPU専用のメモリです。モデルの重みとKVキャッシュを置きます。データセンター向けGPUでは、HBMという高速なメモリが使われます。',
+    et: 'Memory dedicated to the GPU. It holds the model weights and the KV cache. Data-center GPUs use fast memory called HBM.',
+    rel: ['vram-limit', 'oom', 'kv-cache'] },
+  { id: 'vram-limit', c: 'gpu', ja: 'VRAM上限', en: 'VRAM limit',
+    jt: '1GPUあたりのVRAMの容量です。画面の既定値は80GBで、A100 80GBやH100 80GBの容量に当たります。',
+    et: 'The VRAM capacity of one GPU. The default on screen is 80 GB, matching the A100 80GB and H100 80GB.',
+    sj: '凡例の注記「1GPUあたりのVRAM上限」', se: 'Legend note "VRAM limit per GPU"', rel: ['oom', 'vram'] },
+  { id: 'oom', c: 'gpu', ja: 'OOM（Out of Memory）', en: 'OOM (Out of Memory)',
+    jt: '必要なVRAMが上限を超え、実行できない状態です。画面では、タイムラインの代わりに警告が出て、最速の判定からも外れます。',
+    et: 'The required VRAM exceeds the limit, so the job cannot run. On screen a warning replaces the timeline and the method is excluded from the "fastest" decision.',
+    sj: '赤い警告表示 / 赤い VRAM バッジ', se: 'Red warning / red VRAM badge', rel: ['vram-limit', 'dp', 'fastest'] },
+  { id: 'node', c: 'gpu', ja: 'ノード', en: 'Node',
+    jt: 'GPUを搭載した、サーバー1台です。1ノードに8GPUが一般的です。画面では、9GPU以上でノードをまたぐと見なし、TPの通信に1.55倍の罰則を掛けます。',
+    et: 'One server that hosts GPUs. Eight GPUs per node is common. The screen treats 9 or more GPUs as spanning nodes and multiplies TP communication by 1.55.',
+    sj: '16 GPU 選択時のインサイト文', se: 'Insight text at 16 GPUs', rel: ['nvlink', 'internode', 'allreduce'] },
+  { id: 'nvlink', c: 'gpu', ja: 'NVLink', en: 'NVLink',
+    jt: '同じノード内のGPUを結ぶ、高速な専用接続です。',
+    et: 'A fast dedicated link between GPUs inside the same node.',
+    rel: ['node', 'internode'] },
+  { id: 'internode', c: 'gpu', ja: 'ノード間通信（InfiniBand / Ethernet）', en: 'Inter-node network (InfiniBand / Ethernet)',
+    jt: 'ノード同士をつなぐネットワークです。NVLinkより遅く、遅延も大きいです。',
+    et: 'The network that connects nodes. It is slower than NVLink and has higher latency.',
+    rel: ['node', 'nvlink', 'comm-latency'] },
+  { id: 'comm-latency', c: 'gpu', ja: 'GPU間通信遅延', en: 'Inter-GPU communication latency',
+    jt: '1回の通信にかかる、基本の時間です。画面では、msのスライダーで与えます。TPとPPの通信時間は、この値から計算されます。',
+    et: 'The base time of one communication. On screen it is a slider in ms. TP and PP communication times are derived from it.',
+    sj: 'スライダー「GPU間通信遅延」', se: 'Slider "Inter-GPU communication latency"', rel: ['allreduce', 'p2p', 'calc-tp'] },
+  { id: 'allreduce', c: 'gpu', ja: 'AllReduce', en: 'AllReduce',
+    jt: '全GPUの部分結果を足し合わせ、全員に同じ結果を配る集団通信です。TPでは、層ごとに必要です。',
+    et: 'A collective operation that sums partial results from all GPUs and gives everyone the same result. TP needs it for every layer.',
+    sj: 'オレンジのブロック（TP）', se: 'Orange blocks (TP)', rel: ['tp', 'sync', 'blk-comm'] },
+  { id: 'p2p', c: 'gpu', ja: 'P2P通信（1対1）', en: 'Point-to-point (P2P) communication',
+    jt: '2つのGPUの間だけで行う通信です。PPでは、ステージの出力を、次のGPUへ送ります。',
+    et: 'Communication between just two GPUs. In PP, a stage sends its output to the next GPU.',
+    sj: 'オレンジのブロック（PP）', se: 'Orange blocks (PP)', rel: ['pp', 'stage', 'calc-pp'] },
+  { id: 'sync', c: 'gpu', ja: '同期', en: 'Synchronization',
+    jt: '全員の処理が揃うまで、待つことです。TPのAllReduceでは、最も遅いGPUに全員が合わせます。',
+    et: 'Waiting until everyone has finished. In TP’s AllReduce, all GPUs align with the slowest one.',
+    rel: ['allreduce', 'tp'] },
+
+  /* ---------- Parallelism ---------- */
+  { id: 'parallelism', c: 'par', ja: '並列化（分散推論）', en: 'Parallelism (distributed inference)',
+    jt: 'モデルが1GPUに乗らないときや、速くしたいときに、複数のGPUで処理を分担する方法です。画面では、TP・PP・DPの3方式を、同じ条件で比べます。',
+    et: 'Sharing work across several GPUs when a model does not fit on one or when you want it faster. The screen compares TP, PP, and DP under identical conditions.',
+    sj: '3つのカード（TP / PP / DP）', se: 'The three cards (TP / PP / DP)', rel: ['tp', 'pp', 'dp', 'tradeoff'] },
+  { id: 'tp', c: 'par', ja: 'テンソル並列（TP）', en: 'Tensor parallelism (TP)',
+    jt: '各層の行列を分割し、全GPUで同時に計算する方式です。全員が1件のリクエストに取り組み、層ごとにAllReduceで結果を合わせます。重みとKVは1/Nになりますが、通信が多くなります。',
+    et: 'Splits each layer’s matrices and computes on all GPUs at once. Everyone works on one request and merges results via AllReduce every layer. Weights and KV drop to 1/N, but communication is heavy.',
+    sj: 'カード「テンソル並列 (TP=N)」', se: 'Card "Tensor parallel (TP=N)"', rel: ['allreduce', 'kv-dup', 'calc-tp'] },
+  { id: 'pp', c: 'par', ja: 'パイプライン並列（PP）', en: 'Pipeline parallelism (PP)',
+    jt: '層をN段に分け、各GPUに1段ずつ割り当てる方式です。データが、ステージを順に流れます。通信は少ないですが、立ち上がりと終了時にバブルが出ます。',
+    et: 'Splits the layers into N stages, one per GPU, and streams data through them. Communication is light, but bubbles appear at start-up and wind-down.',
+    sj: 'カード「パイプライン並列 (PP=N)」', se: 'Card "Pipeline parallel (PP=N)"', rel: ['stage', 'pp-bubble', 'calc-pp', 'calc-pp-stairs'] },
+  { id: 'dp', c: 'par', ja: 'データ並列（DP）', en: 'Data parallelism (DP)',
+    jt: 'モデルを全GPUに複製し、リクエストを振り分ける方式です。通信はありません。ただし、重みを分割しないため、VRAMが大きくなり、OOMになりやすいです。',
+    et: 'Replicates the model on every GPU and distributes requests among them. There is no communication, but weights are not split, so VRAM is large and OOM is likely.',
+    sj: 'カード「データ並列 (DP=N)」', se: 'Card "Data parallel (DP=N)"', rel: ['oom', 'load-balance', 'calc-dp'] },
+  { id: 'stage', c: 'par', ja: 'ステージ', en: 'Stage',
+    jt: 'PPで、1GPUが担当する層のまとまりです。N GPUなら、N段になります。',
+    et: 'The group of layers a single GPU handles in PP. With N GPUs there are N stages.',
+    rel: ['pp', 'vocab', 'p2p'] },
+  { id: 'microbatch', c: 'par', ja: 'マイクロバッチ（チャンク）', en: 'Micro-batch (chunk)',
+    jt: 'リクエストを、さらに小さく分けた単位です。PPで、後ろのGPUが早く仕事を始められ、バブルが減ります。画面の最適化では、1リクエストを2つに分けます。',
+    et: 'A smaller slice of a request. In PP, later GPUs can start work sooner, which shrinks the bubble. The screen’s optimization splits each request in two.',
+    sj: 'ラベル「R1-1」「R1-2」（最適化ON時）', se: 'Labels "R1-1", "R1-2" (with optimization ON)', rel: ['pp-bubble', 'optimization'] },
+  { id: 'pp-bubble', c: 'par', ja: 'パイプラインバブル', en: 'Pipeline bubble',
+    jt: 'PPで、処理の立ち上がりと終了時に生じる空きです。左上と右下に、階段状の空白として現れます。',
+    et: 'Idle time in PP at start-up and wind-down. It shows as stair-shaped gaps at the top left and bottom right.',
+    sj: 'PPカードの左上・右下の空白', se: 'Gaps at the top left and bottom right of the PP card', rel: ['calc-pp-stairs', 'microbatch', 'bubble'] },
+  { id: 'load-balance', c: 'par', ja: '負荷分散（LPT法）', en: 'Load balancing (LPT)',
+    jt: 'DPで、重いリクエストから順に、最も空いているGPUへ割り当てる方法です。LPTは、最長処理時間優先を意味します。最後に重いものが残る事態を避けられます。',
+    et: 'In DP, assign the heaviest request first to the least loaded GPU. LPT stands for longest processing time first. It avoids leaving a heavy request for last.',
+    rel: ['dp', 'long-tail', 'optimization'] },
+  { id: 'kv-dup', c: 'par', ja: 'KVの重複', en: 'KV duplication',
+    jt: 'TPでGPU数がKVヘッド数を超えると、同じKVヘッドを複数のGPUが持ちます。KV分のVRAMは、N ÷ KVヘッド数 倍になります。',
+    et: 'In TP, when GPUs outnumber KV heads, several GPUs hold the same KV head. The KV part of VRAM grows by a factor of N ÷ KV heads.',
+    sj: 'TPカードの VRAM / GPU', se: '"VRAM / GPU" of the TP card', rel: ['kv-heads', 'tp', 'calc-tp'] },
+  { id: 'optimization', c: 'par', ja: '最適化技術（After）', en: 'Optimizations (After)',
+    jt: 'ヘッダーのスイッチで有効にします。方式ごとに、次の項目を変えます。',
+    et: 'Enabled with the switch in the header. It changes the following per method.',
+    code: `TP : 通信待ち ×0.35 ／ リクエスト間ギャップ 5.5 → 1.2
+PP : 1リクエストを2チャンクに分割 ／ P2P通信 ×0.5
+DP : コストの大きい順に並べてから割り当て (LPT)`,
+    sj: 'ヘッダー「最適化技術を適用 (After)」', se: 'Header "Apply optimizations (After)"', rel: ['microbatch', 'load-balance', 'allreduce'] },
+  { id: 'tradeoff', c: 'par', ja: '3方式の使い分け', en: 'Choosing among the three',
+    jt: 'TPは、VRAMが軽い代わりに通信が多く、ノードをまたぐと不利です。PPは、通信が少ない代わりに、バブルが出ます。DPは、通信がない代わりに、全GPUがモデル全体を持ちます。',
+    et: 'TP saves VRAM but communicates a lot and suffers across nodes. PP communicates little but has bubbles. DP has no communication but every GPU holds the whole model.',
+    code: `        VRAM(重み)  通信      主な弱点
+TP      1/N         多い      ノード間通信 / 層ごとの同期
+PP      1/N         少ない    バブル / 両端ステージの偏り
+DP      1 (全複製)  なし      OOM / 長文による遅れ`,
+    rel: ['tp', 'pp', 'dp'] },
+
+  /* ---------- Screen ---------- */
+  { id: 'timeline', c: 'screen', ja: 'タイムライン', en: 'Timeline',
+    jt: '行がGPU、横軸が時間です。ブロックにカーソルを合わせると、リクエスト名、トークン数、時間が出ます。',
+    et: 'Rows are GPUs and the horizontal axis is time. Hovering over a block shows the request name, token count, and duration.',
+    sj: '各カードの中央', se: 'Center of each card', rel: ['blk-compute', 'blk-comm', 'bubble', 'ideal'] },
+  { id: 'blk-compute', c: 'screen', ja: '計算処理（Compute・シアン）', en: 'Compute (cyan)',
+    jt: 'GPUが計算している時間です。ラベルは、どのリクエストかを示します。',
+    et: 'Time the GPU spends computing. The label shows which request it is.',
+    sj: 'シアンのブロック', se: 'Cyan blocks', rel: ['blk-comm', 'bubble'] },
+  { id: 'blk-comm', c: 'screen', ja: 'GPU間通信待ち（オレンジ）', en: 'Inter-GPU communication wait (orange)',
+    jt: 'AllReduceやP2Pで、通信を待っている時間です。',
+    et: 'Time spent waiting for communication such as AllReduce or P2P.',
+    sj: 'オレンジのブロック', se: 'Orange blocks', rel: ['allreduce', 'p2p', 'comm-latency'] },
+  { id: 'bubble', c: 'screen', ja: '空き時間・バブル（斜線）', en: 'Idle time / bubble (hatched)',
+    jt: 'ブロックがない部分で、背景の斜線として見えます。GPUが何もしていない時間です。大きいほど、改善の余地があります。',
+    et: 'The parts with no block, visible as the hatched background. Time when the GPU does nothing. The larger it is, the more room for improvement.',
+    sj: '斜線の背景', se: 'Hatched background', rel: ['pp-bubble', 'gap', 'efficiency'] },
+  { id: 'ideal', c: 'screen', ja: '理論最短完了時間（赤の破線）', en: 'Ideal baseline (red dashed line)',
+    jt: '総計算量を、GPU数で割った時間です。通信もバブルもないと仮定した値で、どの方式もこれより速くはなりません。',
+    et: 'Total compute divided by the number of GPUs. It assumes no communication and no bubbles, so no method can beat it.',
+    sj: '赤い破線 / ラベル「理論最短」', se: 'Red dashed line / label "Ideal"', rel: ['gap', 'efficiency', 'calc-cost'] },
+  { id: 'total-time', c: 'screen', ja: '完了時間', en: 'Completion time',
+    jt: 'その方式で、全リクエストが終わるまでの時間です。',
+    et: 'The time until all requests finish with that method.',
+    sj: 'カードの指標「完了時間」', se: 'Card metric "Completion time"', rel: ['efficiency', 'gap'] },
+  { id: 'efficiency', c: 'screen', ja: '実効計算効率', en: 'Effective compute efficiency',
+    jt: '計算時間の合計 ÷（完了時間 × GPU数）です。100%に近いほど、GPUが計算に使われています。',
+    et: 'Total compute time ÷ (completion time × number of GPUs). The closer to 100%, the more of the GPUs’ time goes to computing.',
+    sj: 'カードの指標「実効計算効率」', se: 'Card metric "Effective compute efficiency"', rel: ['calc-eff', 'bubble'] },
+  { id: 'gap', c: 'screen', ja: '短縮可能な改善余地', en: 'Reducible headroom',
+    jt: '完了時間 − 理論最短、です。最適化を適用しても、通信とバブルは完全にはゼロにならないため、差は残ります。理論上の上限で、すべてを削れるわけではありません。',
+    et: 'Completion time − ideal baseline. Even with optimizations, communication and bubbles never reach zero, so a gap remains. It is a theoretical bound; not all of it can be removed.',
+    sj: 'カードの指標「短縮可能な改善余地」', se: 'Card metric "Reducible headroom"', rel: ['ideal', 'total-time', 'optimization'] },
+  { id: 'fastest', c: 'screen', ja: '「最速」バッジ', en: '"Fastest" badge',
+    jt: '3方式のうち、OOMでなく、完了時間が最も短い方式に付きます。',
+    et: 'Given to the method that is not OOM and has the shortest completion time among the three.',
+    sj: 'カード見出しの🏆', se: '🏆 in the card title', rel: ['oom', 'common-scale'] },
+  { id: 'vram-badge', c: 'screen', ja: 'VRAM / GPU バッジ', en: 'VRAM / GPU badge',
+    jt: '方式ごとの、1GPUあたりの必要VRAMです。上限を超えると、赤くなります。',
+    et: 'The VRAM each GPU needs under that method. It turns red when it exceeds the limit.',
+    sj: 'カード見出しのバッジ', se: 'Badge in the card title', rel: ['vram-limit', 'oom', 'kv-cache'] },
+  { id: 'common-scale', c: 'screen', ja: '共通の時間軸', en: 'Shared time axis',
+    jt: '3方式は、同じスケールで描かれます。上限は、OOMでない方式の最大の完了時間です。方式どうしの長さを、そのまま比べられます。',
+    et: 'All three methods are drawn on the same scale. Its upper bound is the largest completion time among non-OOM methods, so lengths compare directly.',
+    sj: '凡例の注記「3方式共通の時間軸スケール」', se: 'Legend note "common time axis for the 3 methods"', rel: ['timeline', 'fastest'] },
+  { id: 'token-dist', c: 'screen', ja: 'トークン長分布バー', en: 'Token length distribution bar',
+    jt: 'R1〜Rnの、相対的な長さを棒で示します。オレンジの棒は、平均の1.45倍を超える長文です。',
+    et: 'Bars showing the relative length of R1 to Rn. Orange bars are long requests above 1.45× the average.',
+    sj: '「インフラ・トークン長分布」カードの下部', se: 'Bottom of the "Infra / token distribution" card', rel: ['long-tail', 'token'] },
+  { id: 'long-tail', c: 'screen', ja: 'ロングテール度', en: 'Long-tail degree',
+    jt: 'トークン長のばらつきの大きさです。大きいほど、一部のリクエストだけが極端に長くなります。DPでは、長文を引いたGPUだけが遅れ、他のGPUが待ちます。',
+    et: 'How uneven the token lengths are. The larger it is, the longer a few requests become. In DP, only the GPU that drew a long request lags while others wait.',
+    sj: 'スライダー「トークン長のばらつき」', se: 'Slider "Token length variance"', rel: ['calc-tokens', 'load-balance', 'dp'] },
+  { id: 'preset-model', c: 'screen', ja: 'モデル特性プリセット', en: 'Model presets',
+    jt: 'モデルの形を、まとめて設定します。それぞれのプリセットで想定しているモデルは以下の通りです。',
+    et: 'Sets the shape of the model in one click. The model assumed for each preset is as follows.',
+    code: `プリセット    重み   層   hidden  MoE率  KVヘッド  語彙偏り
+8B Dense      16GB   32   4096    100%   8        10%
+70B Dense     140GB  80   8192    100%   8        10%
+405B Dense    480GB  120  16384   100%   8        15%
+MoE (疎構造)  240GB  64   6144    20%    8        15%`,
+    fn: (L) => {
+      const rows = [
+        ['8B Dense', 'Llama 3 / 3.1 8B',
+          '層32・hidden 4096・KVヘッド8・重み16GB（FP16）の構成です。',
+          'Layers 32, hidden 4096, 8 KV heads, and 16 GB of weights (FP16).'],
+        ['70B Dense', 'Llama 3 / 3.1 70B',
+          '層80・hidden 8192・KVヘッド8・重み140GB（FP16）の構成です。',
+          'Layers 80, hidden 8192, 8 KV heads, and 140 GB of weights (FP16).'],
+        ['405B Dense', 'Llama 3.1 405B',
+          'hidden 16384・KVヘッド8の構成です。層数は120、重みは480GBとして設定しています。（実機は126層で、重みはFP16で約810GB、FP8で約405GBです。）',
+          'Hidden 16384 and 8 KV heads. The simulator sets 120 layers and 480 GB of weights. (The real model has 126 layers and about 810 GB in FP16 or about 405 GB in FP8.)'],
+        ['MoE (疎構造)', 'Mixtral 8x22B',
+          'hidden 6144・KVヘッド8の構成です。層数は64、重みは240GB、アクティブ率は20%として設定しています。（実機は56層で、全体141B・アクティブ39B（約28%）、bf16で約283GBです。）',
+          'Hidden 6144 and 8 KV heads. The simulator sets 64 layers, 240 GB of weights, and a 20% active ratio. (The real model has 56 layers, 141B total with 39B active (about 28%), and about 283 GB in bf16.)']
+      ];
+      const note = (ja, en) => L === 'ja' ? ja : (L === 'en' ? en : `${ja}<small>${en}</small>`);
+      const head = `<tr><th>${L === 'en' ? 'Preset' : 'プリセット'}</th><th>${title('想定モデル', 'Assumed model')}</th><th>${title('シミュレーターでの設定', 'Simulator settings')}</th></tr>`;
+      return `<div class="tbl-wrap"><table class="tbl left"><thead>${head}</thead><tbody>` +
+        rows.map(r => `<tr><td class="m">${r[0]}</td><td class="m">${r[1]}</td><td>${note(r[2], r[3])}</td></tr>`).join('') +
+        `</tbody></table></div>`;
+    },
+    sj: '「モデル特性」ボタン', se: '"Model" buttons', rel: ['dense', 'moe', 'weight-size'] },
+  { id: 'preset-workload', c: 'screen', ja: 'トークン長分布プリセット', en: 'Token distribution presets',
+    jt: '負荷の性格を、まとめて設定します。',
+    et: 'Sets the character of the load in one click.',
+    code: `プリセット                  平均トークン  ばらつき
+均一チャット                512           15%
+RAG・長文混在               1536          65%
+思考モデル・超ロングテール  2048          95%`,
+    sj: '「トークン長分布プリセット」ボタン', se: '"Token distribution preset" buttons', rel: ['long-tail', 'token'] },
+
+  /* ---------- Calculation ---------- */
+  { id: 'calc-overview', c: 'calc', wide: true, ja: '計算の全体像', en: 'Overview of the computation',
+    jt: 'このシミュレーターは、実機を測るのではなく、簡易な解析モデルで時間を計算します。時間の単位は、相対的なmsです。手順は次のとおりです。',
+    et: 'The simulator does not measure real hardware. It computes time with a simple analytical model. Time is in relative ms. The steps are as follows.',
+    code: `1. トークン長を生成し、リクエストごとのコストを求める
+2. 方式ごとに、GPUへの割り当てと時刻を決める（スケジュール）
+   TP : 全GPUで1件ずつ + 通信待ち
+   PP : ステージを順に流す + P2P
+   DP : リクエストを振り分ける
+3. 完了時間 = 最も遅いGPUの終了時刻
+4. 効率・改善余地・VRAMを計算し、OOMを判定する`,
+    rel: ['calc-tokens', 'calc-cost', 'calc-tp', 'calc-pp', 'calc-dp'] },
+  { id: 'calc-tokens', c: 'calc', ja: 'トークン長の生成', en: 'Generating token lengths',
+    jt: '乱数は使いません。決まった型で、ばらつきを作ります。ばらつき度が大きいほど、R2と後ろから2番目が長くなり、他が短くなります。最後に、平均が指定値になるよう正規化します。',
+    et: 'No randomness is used. A fixed pattern creates the spread. The higher the variance, the longer R2 and the second-to-last become, and the shorter the others. Finally the lengths are normalized so the mean matches the setting.',
+    code: `v = ばらつき度 (0〜1)
+R2             : 1 + 3.6v
+後ろから2番目  : 1 + 2.1v   (件数が5以上のとき)
+R1・R4・R7…    : 1 − 0.45v
+その他         : 1 − 0.65v
+下限 0.15、平均が「平均トークン長」になるよう正規化`,
+    rel: ['long-tail', 'token-dist', 'calc-cost'] },
+  { id: 'calc-cost', c: 'calc', ja: 'コストと理論最短', en: 'Cost and ideal baseline',
+    jt: '1リクエストのコストは、トークン数に比例します。アクティブな重みが大きいほど、大きくなります。理論最短は、コストの合計を、GPU数で割ったものです。',
+    et: 'A request’s cost is proportional to its tokens and grows with the active weights. The ideal baseline is the sum of costs divided by the number of GPUs.',
+    code: `コスト   = max(6, トークン数/512 × 32 × 計算係数)
+計算係数 = (0.55 + 重み × MoE率 / 160) × (4096 / hidden^0.25 × 0.16)
+理論最短 = Σコスト / N`,
+    rel: ['ideal', 'moe', 'calc-limits'] },
+  { id: 'calc-kv', c: 'calc', ja: 'KVキャッシュの量', en: 'KV cache amount',
+    jt: 'バッチ全体のトークン数に比例します。層数とhiddenが大きいほど、増えます。この基準量を、方式ごとに割ってVRAMを求めます。',
+    et: 'It scales with total tokens in the batch, and grows with layers and hidden size. This base amount is divided per method to get VRAM.',
+    code: `KV基準量(GB) = 総トークン/512 × 0.85 × (層数/32) × (hidden/4096)`,
+    rel: ['kv-cache', 'calc-tp', 'calc-pp', 'calc-dp'] },
+  { id: 'calc-tp', c: 'calc', ja: 'TPの計算', en: 'TP computation',
+    jt: '各リクエストを、全GPUで分担して計算します。直後に、AllReduceの待ちが入ります。リクエストの間には、固定のギャップを入れます。完了時間は、これらの合計です。',
+    et: 'Each request is computed jointly by all GPUs, followed by an AllReduce wait. A fixed gap separates requests. Completion time is the sum of these.',
+    code: `VRAM = 重み/N + KV/N × KV重複率
+KV重複率 = N > KVヘッド数 ? N / KVヘッド数 : 1
+
+通信待ち/件 = 通信遅延 × log2(N) × (層数/32 × 4096/hidden)
+              × ノード罰則 × 系列長係数 × 0.85
+ノード罰則  = N > 8 ? 1.55 : 1
+系列長係数  = 0.7 + 0.3 × √(平均トークン/512)
+最適化ON    : 通信待ち × 0.35
+
+ギャップ    = 最適化OFF 5.5 / ON 1.2
+完了時間    = Σ(コスト/N + 通信待ち) + ギャップ × (件数−1)`,
+    sj: 'テンソル並列カード', se: 'Tensor-parallel card', rel: ['tp', 'allreduce', 'kv-dup', 'node'] },
+  { id: 'calc-pp', c: 'calc', ja: 'PPの計算', en: 'PP computation',
+    jt: '各リクエスト（またはチャンク）を、ステージ0から順に流します。ステージの開始は、そのGPUが空いていて、かつ前のステージが終わってからです。',
+    et: 'Each request (or chunk) flows from stage 0 onward. A stage starts only when its GPU is free and the previous stage has finished.',
+    code: `VRAM = 重み/N + KV/N
+
+ステージ時間 = コスト/N × max(0.4, 偏り係数)
+偏り係数     = 両端 : 1 + 語彙偏り × 0.9
+               中間 : 1 − 語彙偏り × 0.9 / (N−2)
+P2P          = 通信遅延 × 0.25 × hidden/4096   (最適化ON: ×0.5)
+
+開始         = max(そのGPUの空き時刻, 前ステージの終了時刻)
+前ステージ終了 = 開始 + ステージ時間 + P2P
+GPUの空き時刻  = 開始 + ステージ時間      (通信は含めない)
+完了時間     = 最後に空くGPUの時刻`,
+    sj: 'パイプライン並列カード', se: 'Pipeline-parallel card', rel: ['pp', 'vocab', 'microbatch', 'calc-pp-stairs'] },
+  { id: 'calc-pp-stairs', c: 'calc', ja: 'PPでR1の開始時刻がGPUごとに違う理由', en: 'Why R1 starts at different times on each GPU in PP',
+    jt: 'PPでは、同じリクエストが、前のステージを通ってからでないと、次のステージに進めません。R1のときは、どのGPUも空き時刻が0です。そのため、開始時刻は、前ステージの終了時刻だけで決まります。この終了時刻は、前ステージの計算時間にP2P通信を足したものです。結果として、開始時刻が階段状にずれます。このずれが、左上の斜線バブルです。R2以降は、前のGPUがR1を終えた時点で次を流し込めるため、空きが埋まります。終了時には、逆の階段が右下に出ます。最適化ONでは、リクエストを2チャンクに分けます。GPU0が早く2つ目を始められるため、階段の空きが小さくなります。',
+    et: 'In PP, a request can enter the next stage only after passing the previous one. For R1, every GPU is free at time 0, so the start time is decided only by the previous stage’s end time, which is its compute time plus P2P communication. Start times therefore step down in a staircase. That staircase is the hatched bubble at the top left. From R2 on, a request can be fed in as soon as the previous GPU finishes R1, so the gaps fill up. At the end, a reverse staircase appears at the bottom right. With optimization ON, each request is split into two chunks, so GPU0 can start the second one early and the staircase gaps shrink.',
+    code: `4GPU・偏りなし・R1のとき
+GPU0 : 0
+GPU1 : コスト/4 + P2P
+GPU2 : 2 × (コスト/4 + P2P)
+GPU3 : 3 × (コスト/4 + P2P)`,
+    sj: 'PPカードの左上の斜線', se: 'Hatched area at the top left of the PP card', rel: ['pp-bubble', 'microbatch', 'calc-pp'] },
+  { id: 'calc-dp', c: 'calc', ja: 'DPの計算', en: 'DP computation',
+    jt: 'リクエストを、そのとき最も早く空くGPUへ、順に割り当てます。通信はありません。最適化ONでは、重い順に並べ替えてから割り当てます。',
+    et: 'Each request is assigned, in order, to the GPU that frees up first. There is no communication. With optimization ON, requests are sorted heaviest first before assignment.',
+    code: `VRAM = 重み + KV / min(N, 件数)
+割り当て : 累積時間が最小のGPUへ
+最適化ON : コストの大きい順に並べてから割り当て (LPT)
+完了時間 = GPUごとの累積時間の最大値`,
+    sj: 'データ並列カード', se: 'Data-parallel card', rel: ['dp', 'load-balance', 'oom'] },
+  { id: 'calc-eff', c: 'calc', ja: '効率と改善余地の計算', en: 'Efficiency and headroom',
+    jt: '効率は、GPUの時間のうち、計算に使われた割合です。改善余地は、完了時間と理論最短の差です。',
+    et: 'Efficiency is the share of GPU time spent computing. Headroom is the difference between completion time and the ideal baseline.',
+    code: `TP・PP : 効率 = 計算ブロックの合計 ÷ (完了時間 × N)
+DP     : 効率 = Σコスト ÷ (完了時間 × N)
+上限は 100%
+改善余地 = 完了時間 − 理論最短`,
+    rel: ['efficiency', 'gap', 'ideal'] },
+  { id: 'calc-limits', c: 'calc', wide: true, ja: 'モデルの限界と注意点', en: 'Limits and caveats of the model',
+    jt: '係数は、固定の仮定値です。hiddenが大きいほど、計算係数と通信係数が小さくなる設定です。実機の傾向とは異なる点に注意してください。通信とメモリの競合、実際のカーネル性能は含みません。PPでは、通信中も、そのGPUが次のリクエストを受けられると仮定しています。TPとPPは、リクエストを1件ずつ流すモデルで、連続バッチ処理は表現しません。',
+    et: 'The coefficients are fixed assumptions. In this model a larger hidden size lowers the compute and communication factors, which differs from real-world trends, so keep that in mind. Contention for communication and memory, and real kernel performance, are not modeled. PP assumes a GPU can accept the next request while communication is in progress. TP and PP process requests one at a time and do not represent continuous batching.',
+    rel: ['hidden', 'calc-cost', 'calc-pp'] }
+];
+
+/* ================= i18n ================= */
+
+const UI = {
+  ja:   { cat: '分類:', all: 'すべて', search: '用語を検索（日本語・English）', toc: '目次', where: '画面での位置', rel: '関連', noHit: '該当する用語がありません。', sim: 'シミュレーターを開く ↗',
+          footer: 'このシミュレーターの係数は、モデルの仮定値で、実機の測定値ではありません。' },
+  en:   { cat: 'Category:', all: 'All', search: 'Search terms (English / 日本語)', toc: 'Contents', where: 'Where on screen', rel: 'Related', noHit: 'No matching terms.', sim: 'Open the simulator ↗',
+          footer: 'The simulator’s coefficients are model assumptions, not measurements.' },
+  both: { cat: '分類 / Category:', all: 'すべて / All', search: '用語を検索 / Search terms', toc: '目次 / Contents', where: '画面での位置 / Where on screen', rel: '関連 / Related', noHit: '該当する用語がありません。 / No matching terms.', sim: 'シミュレーターを開く / Open the simulator ↗',
+          footer: 'このシミュレーターの係数は、モデルの仮定値で、実機の測定値ではありません。 / The simulator’s coefficients are model assumptions, not measurements.' }
+};
+
+const state = { lang: 'both', cat: 'all', q: '' };
+const byId = Object.fromEntries(TERMS.map(t => [t.id, t]));
+
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+/* bilingual helpers */
+function title(ja, en) { return state.lang === 'ja' ? ja : (state.lang === 'en' ? en : `${ja} / ${en}`); }
+function para(ja, en, extra) {
+  const x = extra || '';
+  return (state.lang !== 'en' ? `<p class="desc" ${x}>${ja}</p>` : '') + (state.lang !== 'ja' ? `<p class="desc ${state.lang === 'both' ? 'en' : ''}" ${x}>${en}</p>` : '');
+}
+
+function matches(t) {
+  if (state.cat !== 'all' && t.c !== state.cat) return false;
+  const q = state.q.trim().toLowerCase();
+  if (!q) return true;
+  const hay = [t.code || ''];
+  if (state.lang !== 'en') hay.push(t.ja, t.jt, t.sj || '');
+  if (state.lang !== 'ja') hay.push(t.en, t.et, t.se || '');
+  return hay.join('\n').toLowerCase().includes(q);
+}
+
+/* ================= panels ================= */
+
+function renderGuide() {
+  const L = state.lang;
+  document.getElementById('guidePanel').innerHTML = `
+    <div class="panel-title">${title('このページの使い方', 'How to use this page')}</div>
+    ${para('シミュレーターを開いた横で、分からない言葉を探してください。章は、モデルの基本から始まり、GPUとメモリ、並列化の方式、画面の読み方、計算の仕組みの順に進みます。各用語のシアンのバッジは、シミュレーターのどこに出てくるかを示します。「関連」のバッジを押すと、その用語へ移動します。',
+           'Keep this page next to the simulator and look up any unfamiliar word. Chapters run from model basics through GPUs and memory, parallelism methods, reading the screen, and how the computation works. The cyan badge on each term shows where it appears in the simulator. Click a “Related” badge to jump to that term.')}
+    <div class="legend-bar">
+      <div class="legend-item"><span class="swatch compute"></span>${title('計算処理 (Compute)', 'Compute')}</div>
+      <div class="legend-item"><span class="swatch comm"></span>${title('GPU間通信待ち (AllReduce / P2P)', 'Inter-GPU wait (AllReduce / P2P)')}</div>
+      <div class="legend-item"><span class="swatch bubble"></span>${title('空き時間・バブル', 'Idle / bubble')}</div>
+      <div class="legend-item"><span class="swatch ideal"></span>${title('理論最短完了時間', 'Ideal baseline')}</div>
+    </div>
+    ${para('用語のURLは、<code>gpu_glossary.html#tp</code> のように、用語IDで直接開けます。', 'Each term has a direct link by ID, such as <code>gpu_glossary.html#tp</code>.')}`;
+}
+
+function renderSizing() {
+  const models = [['8B', 8, 16], ['70B', 70, 140], ['405B', 405, 480]];
+  const unit = n => state.lang === 'ja' ? `${n}枚` : (state.lang === 'en' ? `${n} GPUs` : `${n}枚 / ${n} GPUs`);
+  const fmt = (w) => `${w} GB (${unit(Math.ceil(w / 80))})`;
+  const rows = models.map(m => `<tr><td>${m[0]}</td><td>${fmt(m[1] * 2)}</td><td>${fmt(m[1] * 1)}</td><td class="hl">${fmt(m[2])}</td></tr>`).join('');
+  document.getElementById('sizePanel').innerHTML = `
+    <div class="panel-title">${title('モデルサイズとVRAMの目安', 'Model size and VRAM at a glance')}</div>
+    ${para('重みのサイズは、パラメータ数 × 1個あたりのバイト数です。括弧内は、80GBのGPUに重みだけを載せるために必要な、最少の枚数です。KVキャッシュの分は含みません。',
+           'Weight size is parameters × bytes per parameter. The number in parentheses is the minimum count of 80 GB GPUs needed to hold the weights alone, excluding the KV cache.')}
+    <div class="tbl-wrap"><table class="tbl">
+      <thead><tr><th>${title('モデル', 'Model')}</th><th>FP16 (×2 B)</th><th>FP8 (×1 B)</th><th>${title('画面のプリセット', 'Preset on screen')}</th></tr></thead>
+      <tbody>${rows}</tbody></table></div>`;
+}
+
+/* ---- PP staircase demo: same scheduling logic as the simulator ---- */
+const demo = { n: 4, opt: false, skew: 0 };
+
+function ppSchedule(n, opt, skewPct) {
+  const reqs = [0, 1, 2, 3].map(i => ({ id: 'R' + (i + 1), cost: 24 }));
+  const latency = 6, hidden = 4096, vocabSkew = skewPct / 100;
+  const chunks = opt ? 2 : 1;
+  const micro = [];
+  reqs.forEach(r => { for (let c = 0; c < chunks; c++) micro.push({ id: chunks > 1 ? `${r.id}-${c + 1}` : r.id, cost: r.cost / chunks }); });
+  const tracks = Array.from({ length: n }, () => []);
+  const free = Array(n).fill(0);
+  const p2p = latency * 0.25 * (hidden / 4096) * (opt ? 0.5 : 1);
+  micro.forEach(mr => {
+    let prevEnd = 0;
+    for (let g = 0; g < n; g++) {
+      const edge = (g === 0 || g === n - 1);
+      const skewMult = edge ? (1 + vocabSkew * 0.9) : (1 - (vocabSkew * 0.9) / Math.max(1, n - 2));
+      const dur = (mr.cost / n) * Math.max(0.4, skewMult);
+      const start = Math.max(free[g], prevEnd);
+      tracks[g].push({ start, dur, type: 'compute', label: mr.id });
+      let end = start + dur;
+      if (g < n - 1 && p2p > 0.3) { tracks[g].push({ start: end, dur: p2p, type: 'comm', label: '' }); end += p2p; }
+      free[g] = start + dur;
+      prevEnd = end;
+    }
+  });
+  const total = Math.max(1, ...free);
+  const ideal = reqs.reduce((s, r) => s + r.cost, 0) / n;
+  return { tracks, total, ideal, p2p };
+}
+
+function renderDemo() {
+  const r = ppSchedule(demo.n, demo.opt, demo.skew);
+  const rows = r.tracks.map((blocks, g) => {
+    const html = blocks.map(b => {
+      const left = (b.start / r.total) * 100;
+      const w = Math.max(0.35, (b.dur / r.total) * 100);
+      return `<div class="block ${b.type}" style="left:${left}%;width:${w}%" title="${b.label || 'P2P'} (${b.dur.toFixed(1)}ms)">${w > 3.2 ? b.label : ''}</div>`;
+    }).join('');
+    return `<div class="gpu-row"><div class="gpu-label">GPU ${g}</div><div class="track">${html}</div></div>`;
+  }).join('');
+  const starts = r.tracks.map((bl, g) => `GPU${g}: ${bl.find(b => b.type === 'compute').start.toFixed(1)}`).join(' → ');
+  const idealLeft = Math.min(99, (r.ideal / r.total) * 100);
+  const first = r.tracks[0].find(b => b.type === 'compute').label;
+  document.getElementById('demoPanel').innerHTML = `
+    <div class="panel-title">${title('パイプライン並列の階段を見る', 'See the pipeline staircase')}</div>
+    ${para('シミュレーターのPPと同じ計算で、4件のリクエスト（各コスト24）を流します。GPU数と最適化を切り替え、R1の開始時刻がずれる様子と、左上・右下のバブルを確認してください。',
+           'This runs four requests (cost 24 each) through the same PP calculation as the simulator. Change the GPU count and optimization, and watch the staggered R1 start times and the bubbles at the top left and bottom right.')}
+    <div class="demo-controls">
+      <div class="gpu-selector" id="demoGpus">${[2, 4, 8].map(n => `<button class="gpu-btn ${demo.n === n ? 'active' : ''}" data-n="${n}">${n} GPU</button>`).join('')}</div>
+      <label class="opt-toggle"><input type="checkbox" id="demoOpt" ${demo.opt ? 'checked' : ''}><span>${title('最適化 (2チャンク + P2P×0.5)', 'Optimization (2 chunks + P2P×0.5)')}</span></label>
+      <label class="mini-slider"><span>${title('語彙偏り', 'Vocab skew')}</span><input type="range" id="demoSkew" min="0" max="50" step="5" value="${demo.skew}"><span class="slider-val" id="demoSkewVal">${demo.skew} %</span></label>
+    </div>
+    <div class="metrics-row">
+      <div class="metric-box"><span class="lbl">${title('完了時間', 'Completion')}</span><strong>${r.total.toFixed(1)} ms</strong></div>
+      <div class="metric-box"><span class="lbl">${title('理論最短', 'Ideal')}</span><strong>${r.ideal.toFixed(1)} ms</strong></div>
+      <div class="metric-box"><span class="lbl">P2P</span><strong>${r.p2p.toFixed(2)} ms</strong></div>
+    </div>
+    <div class="scale-note"><span>0 ms</span><span>${title('表示スケール上限', 'Scale max')}: ${r.total.toFixed(1)} ms</span></div>
+    <div class="timeline-wrapper">
+      <div class="ideal-line" style="left: calc(66px + (100% - 66px) * ${idealLeft / 100});"><div class="ideal-tag">${title('理論最短', 'Ideal')} ${r.ideal.toFixed(0)}ms</div></div>
+      ${rows}
+    </div>
+    <div class="insight-bar">${title(`${first} の開始時刻（ms）`, `Start time of ${first} (ms)`)}: ${starts}</div>
+    <div class="code">開始 = max(GPUの空き時刻, 前ステージの終了時刻)
+前ステージの終了 = 開始 + コスト/N + P2P</div>`;
+  document.querySelectorAll('#demoGpus .gpu-btn').forEach(b => b.addEventListener('click', () => { demo.n = parseInt(b.dataset.n, 10); renderDemo(); }));
+  document.getElementById('demoOpt').addEventListener('change', e => { demo.opt = e.target.checked; renderDemo(); });
+  document.getElementById('demoSkew').addEventListener('input', e => { demo.skew = parseInt(e.target.value, 10); renderDemo(); });
+}
+
+/* ================= cards ================= */
+
+function termCard(t) {
+  const L = state.lang, ui = UI[L];
+  const name = L === 'en'
+    ? `<div class="term-name">${esc(t.en)}</div>`
+    : `<div class="term-name">${esc(t.ja)}</div>${L === 'both' ? `<div class="term-en">${esc(t.en)}</div>` : ''}`;
+  const text = (L !== 'en' ? `<div class="term-text">${esc(t.jt)}</div>` : '')
+             + (L !== 'ja' ? `<div class="term-text ${L === 'both' ? 'en' : ''}">${esc(t.et)}</div>` : '');
+  const code = t.code ? `<div class="code">${esc(t.code)}</div>` : '';
+  const extra = t.fn ? t.fn(L) : '';
+  const seenTxt = L === 'en' ? t.se : (L === 'ja' ? t.sj : (t.sj ? `${t.sj} / ${t.se}` : ''));
+  const seen = seenTxt ? `<span class="badge seen">${esc(ui.where)}: ${esc(seenTxt)}</span>` : '';
+  const rel = (t.rel || []).filter(id => byId[id]).map(id => {
+    const r = byId[id];
+    return `<a class="badge rel" href="#${r.id}" data-goto="${r.id}">${esc(L === 'en' ? r.en : r.ja)}</a>`;
+  }).join('');
+  return `<div class="term-card ${t.wide || t.fn ? 'wide' : ''}" id="${t.id}">${name}${text}${code}${extra}
+    <div class="term-meta">${seen}${rel ? `<span class="badge label">${esc(ui.rel)}:</span>${rel}` : ''}</div></div>`;
+}
+
+function render() {
+  const L = state.lang, ui = UI[L];
+  document.documentElement.lang = L === 'en' ? 'en' : 'ja';
+  document.getElementById('lblCat').textContent = ui.cat;
+  document.getElementById('tocTitle').textContent = ui.toc;
+  document.getElementById('searchBox').placeholder = ui.search;
+  document.getElementById('linkSim').textContent = ui.sim;
+  document.getElementById('footer').textContent = ui.footer;
+
+  const chName = c => L === 'en' ? c.en : c.ja;
+  document.getElementById('catPills').innerHTML =
+    `<button class="chip-btn ${state.cat === 'all' ? 'active' : ''}" data-cat="all">${esc(ui.all)}</button>` +
+    CHAPTERS.map(c => `<button class="chip-btn ${state.cat === c.id ? 'active' : ''}" data-cat="${c.id}">${esc(chName(c))}</button>`).join('');
+
+  renderGuide(); renderSizing(); renderDemo();
+
+  let total = 0;
+  const toc = [];
+  const html = CHAPTERS.map(ch => {
+    const items = TERMS.filter(t => t.c === ch.id && matches(t));
+    if (!items.length) return '';
+    total += items.length;
+    const ttl = L === 'en' ? esc(ch.en) : (L === 'ja' ? esc(ch.ja) : `${esc(ch.ja)}<span class="en">${esc(ch.en)}</span>`);
+    const desc = L === 'en' ? ch.de : (L === 'ja' ? ch.dj : `${ch.dj}<br>${ch.de}`);
+    toc.push(`<a href="#ch-${ch.id}" data-goto="ch-${ch.id}"><span>${esc(L === 'en' ? ch.en : ch.ja)}${L === 'both' ? `<span class="sub">${esc(ch.en)}</span>` : ''}</span><span class="n">${items.length}</span></a>`);
+    return `<section class="chapter" id="ch-${ch.id}"><div class="chapter-head"><h2>${ttl}</h2><p>${desc}</p></div>
+      <div class="term-grid">${items.map(termCard).join('')}</div></section><div style="height:22px"></div>`;
+  }).join('');
+  document.getElementById('chapters').innerHTML = total ? html : `<div class="control-card empty">${esc(ui.noHit)}</div>`;
+  document.getElementById('toc').innerHTML = toc.join('') || `<div class="desc">${esc(ui.noHit)}</div>`;
+  document.querySelectorAll('#langPills .gpu-btn').forEach(b => b.classList.toggle('active', b.dataset.lang === L));
+}
+
+/* ================= events ================= */
+
+function goto(id) {
+  const el = document.getElementById(id);
+  if (!el) return false;
+  el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  if (el.classList.contains('term-card')) {
+    el.classList.add('flash');
+    setTimeout(() => el.classList.remove('flash'), 1800);
+  }
+  return true;
+}
+function resetFilters() {
+  state.cat = 'all'; state.q = '';
+  document.getElementById('searchBox').value = '';
+  render();
+}
+function gotoHash() {
+  const id = decodeURIComponent(location.hash.replace('#', ''));
+  if (!id) return;
+  if (!document.getElementById(id) && byId[id]) resetFilters();
+  setTimeout(() => goto(id), 30);
+}
+
+document.getElementById('langPills').addEventListener('click', e => {
+  const b = e.target.closest('[data-lang]'); if (!b) return;
+  state.lang = b.dataset.lang; render();
+});
+document.getElementById('catPills').addEventListener('click', e => {
+  const b = e.target.closest('[data-cat]'); if (!b) return;
+  state.cat = b.dataset.cat; render();
+});
+document.getElementById('searchBox').addEventListener('input', e => { state.q = e.target.value; render(); });
+document.addEventListener('click', e => {
+  const a = e.target.closest('[data-goto]'); if (!a) return;
+  e.preventDefault();
+  const id = a.dataset.goto;
+  history.replaceState(null, '', '#' + id);
+  if (!goto(id) && byId[id]) { resetFilters(); setTimeout(() => goto(id), 30); }
+});
+window.addEventListener('hashchange', gotoHash);
+
+render();
+gotoHash();
+</script>
+</body>
+</html>
